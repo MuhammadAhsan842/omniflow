@@ -1,0 +1,47 @@
+# Minimal stack for local agent development: Redis (cross-worker wait_event) + Ollama (LLM fallback).
+#
+# Usage (repo root):
+#   docker compose -f docker-compose.dev.yml up -d
+#
+# Then set in backend/.env:
+#   REDIS_URL=redis://127.0.0.1:6379
+#   OLLAMA_BASE_URL=http://127.0.0.1:11434
+#
+# Pull a small planner model (once):
+#   docker exec -it omniflow_dev_ollama ollama pull qwen3.5:0.8b
+#
+# Or install Ollama on the host instead of the container and only run Redis here.
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: omniflow_dev_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - omniflow_dev_redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: omniflow_dev_ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - omniflow_dev_ollama:/root/.ollama
+    # GPU optional — omit deploy section for CPU-only laptops.
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+volumes:
+  omniflow_dev_redis:
+  omniflow_dev_ollama:

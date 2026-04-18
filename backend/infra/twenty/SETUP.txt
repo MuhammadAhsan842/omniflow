@@ -1,0 +1,26 @@
+Twenty CRM + OmniFlow — quick configure
+========================================
+
+1) Start Twenty (this folder)
+   ./bootstrap.sh
+   docker compose up -d
+   Wait until http://localhost:3000 loads (first boot can take 1–2 minutes).
+
+2) In Twenty UI
+   - Complete signup / create a workspace.
+   - Settings → APIs & Webhooks → create an API key → copy to TWENTY_API_KEY.
+   - Optional RBAC test: create a second API key assigned to a read-only role → TWENTY_API_KEY_JANE.
+
+3) Wire OmniFlow (backend/.env)
+   TWENTY_SERVER_URL=http://localhost:3000
+   TWENTY_API_KEY=<paste>
+   TWENTY_API_KEY_JANE=<optional>
+
+4) Custom fields (TechVentures narrative)
+   - Settings → Data model: add opportunity fields if your workspace uses different names than `campaignCopy`.
+   - Adjust payloads in src/integrations/techventures_scenario.py to match your REST schema (Twenty Settings → API playground).
+
+5) Verify from backend/
+   PYTHONPATH=src python -c "import asyncio; from src.integrations.twenty_client import TwentyRestClient; print(asyncio.run(TwentyRestClient().healthz()))"
+
+References: https://docs.twenty.com/developers/self-hosting/docker-compose

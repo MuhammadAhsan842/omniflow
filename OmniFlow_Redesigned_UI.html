@@ -1,0 +1,2171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OmniFlow — Unified Automation Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Sora:ital,wght@1,300&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   DESIGN SYSTEM
+   ═══════════════════════════════════════════════════════════════ */
+:root {
+  /* Core palette — deep navy command-center */
+  --bg-void:       #050810;
+  --bg-base:       #080c17;
+  --bg-surface:    #0c1221;
+  --bg-raised:     #111827;
+  --bg-overlay:    #162035;
+  --bg-hover:      #1a2540;
+
+  /* Borders */
+  --line:          #1e2d45;
+  --line-bright:   #2a3f5f;
+  --line-glow:     rgba(59,130,246,0.3);
+
+  /* Text */
+  --txt-primary:   #e2e8f8;
+  --txt-secondary: #7e94b8;
+  --txt-muted:     #3d5070;
+  --txt-accent:    #93c5fd;
+
+  /* Accent palette */
+  --blue:          #3b82f6;
+  --blue-dim:      rgba(59,130,246,0.12);
+  --blue-glow:     rgba(59,130,246,0.25);
+  --teal:          #14b8a6;
+  --teal-dim:      rgba(20,184,166,0.12);
+  --amber:         #f59e0b;
+  --amber-dim:     rgba(245,158,11,0.12);
+  --rose:          #f43f5e;
+  --rose-dim:      rgba(244,63,94,0.12);
+  --violet:        #8b5cf6;
+  --violet-dim:    rgba(139,92,246,0.12);
+  --emerald:       #10b981;
+  --emerald-dim:   rgba(16,185,129,0.12);
+  --sky:           #0ea5e9;
+
+  /* Module accent colors */
+  --talent-c:      #f59e0b;
+  --finance-c:     #10b981;
+  --growth-c:      #3b82f6;
+  --market-c:      #8b5cf6;
+  --insight-c:     #14b8a6;
+
+  /* Sizing */
+  --sidebar-w:     256px;
+  --header-h:      56px;
+  --r-sm:          5px;
+  --r-md:          9px;
+  --r-lg:          13px;
+  --r-xl:          18px;
+  --tr:            0.18s cubic-bezier(0.4,0,0.2,1);
+}
+
+/* Reset */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+html { font-size: 13px; }
+body {
+  font-family: 'Sora', sans-serif;
+  background: var(--bg-void);
+  color: var(--txt-primary);
+  height: 100vh;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Scrollbars */
+::-webkit-scrollbar { width: 4px; height: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--line-bright); border-radius: 2px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   APP SHELL
+   ═══════════════════════════════════════════════════════════════ */
+.app { display: flex; height: 100vh; overflow: hidden; }
+
+/* ═══════════════════════════════════════════════════════════════
+   SIDEBAR
+   ═══════════════════════════════════════════════════════════════ */
+.sidebar {
+  width: var(--sidebar-w);
+  min-width: var(--sidebar-w);
+  background: var(--bg-surface);
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  z-index: 50;
+}
+
+/* Ambient sidebar glow */
+.sidebar::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 200px;
+  background: radial-gradient(ellipse 120% 80% at 50% -20%, rgba(59,130,246,0.07) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Brand */
+.brand {
+  height: var(--header-h);
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+  gap: 11px;
+  flex-shrink: 0;
+}
+
+.brand-mark {
+  width: 30px; height: 30px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, var(--blue) 0%, var(--violet) 100%);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 0 16px rgba(59,130,246,0.35);
+}
+
+.brand-mark svg { width: 16px; height: 16px; }
+
+.brand-text { flex: 1; }
+.brand-name {
+  font-size: 14px; font-weight: 700;
+  letter-spacing: -0.3px;
+  background: linear-gradient(135deg, #fff 0%, var(--txt-accent) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.brand-sub { font-size: 9.5px; color: var(--txt-muted); letter-spacing: 0.8px; text-transform: uppercase; margin-top: 1px; }
+
+/* Nav */
+.sidebar-nav { flex: 1; overflow-y: auto; padding: 14px 10px; }
+
+.nav-section { margin-bottom: 6px; }
+.nav-sec-label {
+  font-size: 9px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 1.5px;
+  color: var(--txt-muted);
+  padding: 6px 10px 5px;
+  display: flex; align-items: center; gap: 8px;
+}
+.nav-sec-label::after {
+  content: '';
+  flex: 1; height: 1px;
+  background: var(--line);
+}
+
+.nav-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: all var(--tr);
+  font-size: 12.5px; font-weight: 400;
+  color: var(--txt-secondary);
+  position: relative;
+  margin-bottom: 1px;
+}
+
+.nav-item:hover {
+  background: var(--bg-hover);
+  color: var(--txt-primary);
+}
+
+.nav-item.active {
+  background: var(--blue-dim);
+  color: var(--blue);
+  font-weight: 500;
+}
+
+.nav-item.active::before {
+  content: '';
+  position: absolute; left: 0; top: 50%;
+  transform: translateY(-50%);
+  width: 2px; height: 18px;
+  background: var(--blue);
+  border-radius: 0 2px 2px 0;
+  box-shadow: 0 0 8px var(--blue);
+}
+
+.nav-icon {
+  width: 28px; height: 28px;
+  border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  background: var(--bg-overlay);
+}
+
+.nav-icon svg { width: 14px; height: 14px; }
+
+.nav-item.active .nav-icon {
+  background: var(--blue-dim);
+}
+
+/* Module-specific active colors */
+.nav-item[data-page="talentflow"].active { color: var(--talent-c); background: rgba(245,158,11,0.08); }
+.nav-item[data-page="talentflow"].active::before { background: var(--talent-c); box-shadow: 0 0 8px var(--talent-c); }
+.nav-item[data-page="talentflow"].active .nav-icon { background: rgba(245,158,11,0.1); }
+
+.nav-item[data-page="financeflow"].active { color: var(--finance-c); background: rgba(16,185,129,0.08); }
+.nav-item[data-page="financeflow"].active::before { background: var(--finance-c); box-shadow: 0 0 8px var(--finance-c); }
+
+.nav-item[data-page="growthflow"].active { color: var(--growth-c); background: var(--blue-dim); }
+
+.nav-item[data-page="marketflow"].active { color: var(--market-c); background: rgba(139,92,246,0.08); }
+.nav-item[data-page="marketflow"].active::before { background: var(--market-c); box-shadow: 0 0 8px var(--market-c); }
+
+.nav-badge {
+  margin-left: auto;
+  font-size: 9px; font-weight: 600;
+  font-family: 'IBM Plex Mono', monospace;
+  padding: 2px 6px;
+  border-radius: 10px;
+  background: var(--blue-dim);
+  color: var(--blue);
+  border: 1px solid var(--blue-glow);
+}
+.nav-badge.warn { background: var(--amber-dim); color: var(--amber); border-color: rgba(245,158,11,0.25); }
+.nav-badge.danger { background: var(--rose-dim); color: var(--rose); border-color: rgba(244,63,94,0.25); }
+
+/* User card */
+.sidebar-footer {
+  border-top: 1px solid var(--line);
+  padding: 10px;
+  flex-shrink: 0;
+}
+
+.user-tile {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 9px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: background var(--tr);
+  border: 1px solid transparent;
+}
+.user-tile:hover { background: var(--bg-hover); border-color: var(--line); }
+
+.user-av {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--blue), var(--teal));
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 11px; color: #fff;
+  flex-shrink: 0;
+  box-shadow: 0 0 12px rgba(59,130,246,0.3);
+}
+
+.user-details { flex: 1; min-width: 0; }
+.user-name-txt { font-size: 12px; font-weight: 600; color: var(--txt-primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-role-txt { font-size: 10px; color: var(--txt-muted); margin-top: 1px; }
+
+.user-more {
+  color: var(--txt-muted);
+  font-size: 14px;
+  line-height: 1;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MAIN AREA
+   ═══════════════════════════════════════════════════════════════ */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--bg-base);
+  min-width: 0;
+}
+
+/* ─── Header ─────────────────────────────────────────────────── */
+.topbar {
+  height: var(--header-h);
+  display: flex; align-items: center;
+  padding: 0 20px;
+  gap: 12px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.search-wrap {
+  flex: 1; max-width: 380px;
+  position: relative;
+}
+
+.search-wrap svg {
+  position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+  color: var(--txt-muted); width: 14px; height: 14px;
+  pointer-events: none;
+}
+
+.search-input {
+  width: 100%;
+  padding: 7px 12px 7px 32px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  color: var(--txt-primary);
+  font-family: 'Sora', sans-serif;
+  font-size: 12px;
+  outline: none;
+  transition: border-color var(--tr), box-shadow var(--tr);
+}
+
+.search-input:focus {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.1);
+}
+
+.search-input::placeholder { color: var(--txt-muted); }
+
+.topbar-right {
+  margin-left: auto;
+  display: flex; align-items: center; gap: 8px;
+}
+
+/* Role switcher */
+.role-switcher {
+  display: flex; align-items: center; gap: 7px;
+  padding: 5px 10px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: border-color var(--tr);
+}
+.role-switcher:hover { border-color: var(--line-bright); }
+
+.role-switcher svg { width: 13px; height: 13px; color: var(--txt-muted); flex-shrink: 0; }
+
+.role-switcher select {
+  background: transparent; border: none;
+  color: var(--txt-secondary);
+  font-family: 'Sora', sans-serif;
+  font-size: 11.5px; cursor: pointer; outline: none;
+  appearance: none; -webkit-appearance: none;
+  padding-right: 4px;
+}
+.role-switcher select option { background: var(--bg-raised); }
+
+.icon-btn {
+  width: 32px; height: 32px;
+  border-radius: var(--r-md);
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--txt-secondary);
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all var(--tr);
+  position: relative;
+}
+.icon-btn:hover { background: var(--bg-raised); color: var(--txt-primary); border-color: var(--line-bright); }
+.icon-btn svg { width: 15px; height: 15px; }
+.icon-btn .notif-dot {
+  position: absolute; top: 5px; right: 5px;
+  width: 6px; height: 6px;
+  background: var(--rose);
+  border-radius: 50%;
+  border: 1.5px solid var(--bg-surface);
+}
+
+/* ─── Content area ───────────────────────────────────────────── */
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 22px 24px;
+}
+
+/* Page animations */
+.page { display: none; animation: pageIn 0.28s cubic-bezier(0.4,0,0.2,1); }
+.page.active { display: block; }
+
+@keyframes pageIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   PAGE HEADER
+   ═══════════════════════════════════════════════════════════════ */
+.ph {
+  display: flex; align-items: flex-start; justify-content: space-between;
+  margin-bottom: 22px; flex-wrap: wrap; gap: 12px;
+}
+
+.ph-left h2 {
+  font-size: 19px; font-weight: 700;
+  letter-spacing: -0.4px;
+  color: var(--txt-primary);
+  margin-bottom: 3px;
+}
+
+.ph-left p {
+  font-size: 12px;
+  color: var(--txt-secondary);
+}
+
+.ph-right { display: flex; align-items: center; gap: 8px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   BUTTONS
+   ═══════════════════════════════════════════════════════════════ */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--r-md);
+  font-family: 'Sora', sans-serif;
+  font-size: 11.5px; font-weight: 500;
+  cursor: pointer; border: none;
+  transition: all var(--tr);
+  white-space: nowrap;
+}
+
+.btn-primary {
+  background: var(--blue);
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(59,130,246,0.3);
+}
+.btn-primary:hover {
+  background: #5b93f7;
+  box-shadow: 0 0 0 3px var(--blue-glow), 0 4px 12px rgba(59,130,246,0.4);
+  transform: translateY(-1px);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--txt-secondary);
+}
+.btn-ghost:hover { background: var(--bg-raised); color: var(--txt-primary); border-color: var(--line-bright); }
+
+.btn svg { width: 12px; height: 12px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   STAT CARDS
+   ═══════════════════════════════════════════════════════════════ */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.stat-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 16px 18px;
+  position: relative;
+  overflow: hidden;
+  transition: all var(--tr);
+  cursor: default;
+}
+
+.stat-card:hover {
+  border-color: var(--line-bright);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 2px;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+}
+
+.stat-card.c-blue::before { background: var(--blue); }
+.stat-card.c-emerald::before { background: var(--emerald); }
+.stat-card.c-amber::before { background: var(--amber); }
+.stat-card.c-violet::before { background: var(--violet); }
+.stat-card.c-teal::before { background: var(--teal); }
+.stat-card.c-rose::before { background: var(--rose); }
+
+.stat-card .sc-glow {
+  position: absolute; top: -30px; right: -30px;
+  width: 90px; height: 90px;
+  border-radius: 50%;
+  filter: blur(40px);
+  opacity: 0.5;
+}
+
+.stat-label {
+  font-size: 10px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.8px;
+  color: var(--txt-muted);
+  margin-bottom: 8px;
+}
+
+.stat-value {
+  font-size: 24px; font-weight: 700;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.stat-delta {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10.5px; font-weight: 500;
+}
+.stat-delta.up { color: var(--emerald); }
+.stat-delta.down { color: var(--rose); }
+.stat-delta.neutral { color: var(--txt-muted); }
+
+/* Mini sparkline */
+.sparkline {
+  display: flex; align-items: flex-end; gap: 2px;
+  height: 24px;
+  margin-top: 10px;
+  opacity: 0.7;
+}
+.spark-bar {
+  flex: 1; border-radius: 1px 1px 0 0;
+  min-height: 2px;
+  transition: opacity var(--tr);
+}
+.spark-bar:hover { opacity: 1 !important; }
+
+/* ═══════════════════════════════════════════════════════════════
+   CARDS
+   ═══════════════════════════════════════════════════════════════ */
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+  transition: border-color var(--tr);
+}
+.card:hover { border-color: var(--line-bright); }
+
+.card-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.card-title {
+  font-size: 13px; font-weight: 600;
+  color: var(--txt-primary);
+  display: flex; align-items: center; gap: 8px;
+}
+
+.card-body { padding: 18px; }
+.card-body-0 { /* no padding */ }
+
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+.g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+.g-auto { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.mb { margin-bottom: 16px; }
+
+@media (max-width: 960px) { .g2, .g3 { grid-template-columns: 1fr; } }
+
+/* ═══════════════════════════════════════════════════════════════
+   TAGS / BADGES
+   ═══════════════════════════════════════════════════════════════ */
+.tag {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 9px;
+  border-radius: 20px;
+  font-size: 10.5px; font-weight: 500;
+  letter-spacing: 0.1px;
+  font-family: 'IBM Plex Mono', monospace;
+  white-space: nowrap;
+}
+
+.tag.blue   { background: var(--blue-dim);    color: var(--blue);    border: 1px solid rgba(59,130,246,0.2); }
+.tag.green  { background: var(--emerald-dim); color: var(--emerald); border: 1px solid rgba(16,185,129,0.2); }
+.tag.amber  { background: var(--amber-dim);   color: var(--amber);   border: 1px solid rgba(245,158,11,0.2); }
+.tag.red    { background: var(--rose-dim);    color: var(--rose);    border: 1px solid rgba(244,63,94,0.2); }
+.tag.purple { background: var(--violet-dim);  color: var(--violet);  border: 1px solid rgba(139,92,246,0.2); }
+.tag.cyan   { background: var(--teal-dim);    color: var(--teal);    border: 1px solid rgba(20,184,166,0.2); }
+.tag.plain  { background: var(--bg-overlay);  color: var(--txt-secondary); border: 1px solid var(--line); }
+
+/* ═══════════════════════════════════════════════════════════════
+   TABLES
+   ═══════════════════════════════════════════════════════════════ */
+.tbl { width: 100%; border-collapse: collapse; }
+
+.tbl thead tr {
+  background: var(--bg-raised);
+}
+
+.tbl th {
+  text-align: left;
+  padding: 9px 16px;
+  font-size: 10px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.8px;
+  color: var(--txt-muted);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.tbl td {
+  padding: 11px 16px;
+  font-size: 12.5px;
+  color: var(--txt-secondary);
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.tbl tbody tr {
+  transition: background var(--tr);
+}
+
+.tbl tbody tr:hover td {
+  background: var(--bg-hover);
+  color: var(--txt-primary);
+}
+
+.tbl tbody tr:last-child td { border-bottom: none; }
+
+.mono { font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; }
+
+/* Agent name cells */
+.agent-cell {
+  display: flex; align-items: center; gap: 8px;
+}
+
+.agent-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  flex-shrink: 0;
+}
+
+@keyframes pulse-ring {
+  0%   { box-shadow: 0 0 0 0 currentColor; opacity: 0.8; }
+  70%  { box-shadow: 0 0 0 5px transparent; opacity: 0; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+.agent-dot.live {
+  animation: pulse-ring 2s ease infinite;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TABS
+   ═══════════════════════════════════════════════════════════════ */
+.tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+  gap: 0;
+}
+
+.tab-btn {
+  padding: 8px 16px;
+  font-family: 'Sora', sans-serif;
+  font-size: 12px; font-weight: 500;
+  cursor: pointer; border: none;
+  background: transparent;
+  color: var(--txt-muted);
+  transition: all var(--tr);
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  white-space: nowrap;
+}
+
+.tab-btn:hover { color: var(--txt-secondary); }
+
+.tab-btn.active {
+  color: var(--blue);
+  border-bottom-color: var(--blue);
+}
+
+.tab-content { display: none; }
+.tab-content.active { display: block; animation: pageIn 0.2s ease; }
+
+/* ═══════════════════════════════════════════════════════════════
+   TIMELINE
+   ═══════════════════════════════════════════════════════════════ */
+.timeline { position: relative; padding-left: 24px; }
+
+.timeline::before {
+  content: '';
+  position: absolute; left: 7px; top: 6px; bottom: 6px;
+  width: 1px;
+  background: linear-gradient(to bottom, var(--line-bright), var(--line), transparent);
+}
+
+.tl-item { position: relative; margin-bottom: 18px; }
+
+.tl-item::before {
+  content: '';
+  position: absolute; left: -20px; top: 5px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--bg-raised);
+  border: 2px solid var(--line-bright);
+}
+
+.tl-item.done::before { background: var(--emerald); border-color: var(--emerald); box-shadow: 0 0 6px rgba(16,185,129,0.5); }
+.tl-item.pending::before { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 6px rgba(245,158,11,0.5); }
+
+.tl-title { font-size: 12.5px; font-weight: 500; color: var(--txt-primary); margin-bottom: 2px; }
+.tl-desc  { font-size: 11px; color: var(--txt-muted); }
+.tl-time  { font-size: 10px; color: var(--txt-muted); margin-top: 3px; font-family: 'IBM Plex Mono', monospace; }
+
+/* ═══════════════════════════════════════════════════════════════
+   WORKFLOW VISUALIZER
+   ═══════════════════════════════════════════════════════════════ */
+.wf-flow {
+  display: flex; flex-wrap: wrap;
+  align-items: center; gap: 8px;
+  padding: 16px;
+  background: var(--bg-base);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+
+.wf-node {
+  display: flex; align-items: center; gap: 5px;
+  padding: 7px 13px;
+  border-radius: var(--r-md);
+  font-size: 11.5px; font-weight: 500;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  color: var(--txt-secondary);
+  white-space: nowrap;
+  transition: all var(--tr);
+  cursor: default;
+}
+
+.wf-node:hover { border-color: var(--line-bright); color: var(--txt-primary); }
+
+.wf-node.ai {
+  background: var(--violet-dim);
+  border-color: rgba(139,92,246,0.3);
+  color: var(--violet);
+}
+
+.wf-node.ai .wf-ai-dot {
+  width: 5px; height: 5px; border-radius: 50%;
+  background: var(--violet);
+  animation: pulse-ring 1.5s ease infinite;
+}
+
+.wf-node.active {
+  background: var(--emerald-dim);
+  border-color: rgba(16,185,129,0.35);
+  color: var(--emerald);
+  box-shadow: 0 0 12px rgba(16,185,129,0.15);
+}
+
+.wf-arrow {
+  display: flex; align-items: center;
+  color: var(--txt-muted);
+}
+
+.wf-arrow svg { width: 14px; height: 14px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   AGENT CARDS
+   ═══════════════════════════════════════════════════════════════ */
+.agents-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.agent-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 18px;
+  position: relative;
+  overflow: hidden;
+  transition: all var(--tr);
+  cursor: default;
+}
+
+.agent-card::after {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0;
+  height: 1px;
+}
+
+.agent-card:hover {
+  border-color: var(--line-bright);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+
+/* Left accent bar */
+.agent-card::before {
+  content: '';
+  position: absolute; left: 0; top: 16px; bottom: 16px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+}
+
+.agent-card.ac-talent::before { background: var(--talent-c); box-shadow: 0 0 8px var(--talent-c); }
+.agent-card.ac-finance::before { background: var(--finance-c); box-shadow: 0 0 8px var(--finance-c); }
+.agent-card.ac-growth::before { background: var(--growth-c); box-shadow: 0 0 8px var(--growth-c); }
+.agent-card.ac-market::before { background: var(--market-c); box-shadow: 0 0 8px var(--market-c); }
+.agent-card.ac-insight::before { background: var(--insight-c); box-shadow: 0 0 8px var(--insight-c); }
+
+.agent-header {
+  display: flex; align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-left: 8px;
+}
+
+.agent-icon-wrap {
+  width: 40px; height: 40px;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.agent-status-badge {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 10px; font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 20px;
+}
+
+.agent-status-badge .pulse-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  animation: pulse-ring 2s infinite;
+}
+
+.agent-status-badge.active { background: var(--emerald-dim); color: var(--emerald); }
+.agent-status-badge.active .pulse-dot { background: var(--emerald); color: var(--emerald); }
+.agent-status-badge.processing { background: var(--blue-dim); color: var(--blue); }
+.agent-status-badge.processing .pulse-dot { background: var(--blue); color: var(--blue); }
+
+.agent-name {
+  font-size: 14px; font-weight: 700;
+  color: var(--txt-primary);
+  padding-left: 8px;
+  margin-bottom: 6px;
+}
+
+.agent-desc {
+  font-size: 11.5px;
+  color: var(--txt-secondary);
+  line-height: 1.6;
+  padding-left: 8px;
+  margin-bottom: 14px;
+}
+
+.agent-metrics {
+  display: grid; grid-template-columns: 1fr 1fr 1fr;
+  gap: 8px;
+  padding: 12px 8px 0;
+  border-top: 1px solid var(--line);
+}
+
+.ag-metric-label { font-size: 9px; color: var(--txt-muted); text-transform: uppercase; letter-spacing: 0.6px; }
+.ag-metric-val { font-size: 15px; font-weight: 700; margin-top: 3px; font-family: 'IBM Plex Mono', monospace; }
+
+/* Progress bars */
+.prog-wrap { margin-top: 10px; }
+.prog-label-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+.prog-label { font-size: 10.5px; color: var(--txt-secondary); }
+.prog-val { font-size: 10.5px; color: var(--txt-primary); font-family: 'IBM Plex Mono', monospace; }
+.prog-bar { height: 5px; background: var(--bg-raised); border-radius: 3px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 3px; transition: width 0.6s ease; }
+
+/* ═══════════════════════════════════════════════════════════════
+   WORKFLOW DETAIL CARDS
+   ═══════════════════════════════════════════════════════════════ */
+.wf-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 18px;
+  margin-bottom: 12px;
+  transition: border-color var(--tr);
+}
+.wf-card:hover { border-color: var(--line-bright); }
+
+.wf-card-title {
+  font-size: 13px; font-weight: 600;
+  color: var(--txt-primary);
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.wf-meta {
+  display: flex; gap: 16px; flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.wf-meta span {
+  font-size: 11px; color: var(--txt-muted);
+  display: flex; align-items: center; gap: 5px;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   RBAC
+   ═══════════════════════════════════════════════════════════════ */
+.rbac-wrap { overflow-x: auto; }
+.rbac-table { width: 100%; min-width: 720px; border-collapse: collapse; }
+.rbac-table th {
+  padding: 9px 14px;
+  font-size: 10px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.8px;
+  color: var(--txt-muted);
+  background: var(--bg-raised);
+  border-bottom: 1px solid var(--line);
+}
+.rbac-table th:first-child { text-align: left; min-width: 200px; }
+.rbac-table td {
+  padding: 9px 14px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--line);
+  text-align: center;
+}
+.rbac-table td:first-child { text-align: left; color: var(--txt-secondary); }
+.rbac-table tr:hover td { background: var(--bg-hover); }
+.rbac-table tr:last-child td { border-bottom: none; }
+
+.chk { color: var(--emerald); font-weight: 700; font-size: 13px; }
+.cross { color: var(--txt-muted); font-size: 13px; }
+.partial { color: var(--amber); font-weight: 700; font-size: 13px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   STATUS INDICATORS
+   ═══════════════════════════════════════════════════════════════ */
+.live-indicator {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 10.5px; font-weight: 500;
+}
+
+.live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--emerald);
+  animation: pulse-ring 2s ease infinite;
+  color: var(--emerald);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   INTEGRATION CARDS
+   ═══════════════════════════════════════════════════════════════ */
+.intg-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr));
+  gap: 12px; margin-bottom: 16px;
+}
+
+.intg-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  padding: 14px 16px;
+  display: flex; align-items: center; gap: 12px;
+  transition: all var(--tr);
+  cursor: default;
+}
+
+.intg-card:hover { border-color: var(--line-bright); background: var(--bg-hover); }
+
+.intg-icon {
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  background: var(--bg-overlay);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 16px; flex-shrink: 0;
+}
+
+.intg-info { flex: 1; min-width: 0; }
+.intg-name { font-size: 12.5px; font-weight: 600; color: var(--txt-primary); }
+.intg-cat  { font-size: 10.5px; color: var(--txt-muted); }
+
+.intg-status { display: flex; align-items: center; gap: 4px; font-size: 10px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   MISC UTILITIES
+   ═══════════════════════════════════════════════════════════════ */
+.section-heading {
+  font-size: 13px; font-weight: 700;
+  color: var(--txt-primary);
+  margin-bottom: 12px;
+  display: flex; align-items: center; gap: 8px;
+}
+.section-heading svg { width: 14px; height: 14px; color: var(--blue); }
+
+.text-sm { font-size: 11.5px; }
+.text-muted { color: var(--txt-muted); }
+.text-secondary { color: var(--txt-secondary); }
+.lh { line-height: 1.8; }
+.empty-state {
+  text-align: center; padding: 48px 20px;
+  color: var(--txt-muted); font-size: 12px;
+}
+
+/* Toast */
+.toast {
+  position: fixed; bottom: 20px; right: 20px; z-index: 9999;
+  background: var(--bg-overlay);
+  border: 1px solid var(--line-bright);
+  border-left: 3px solid var(--emerald);
+  border-radius: var(--r-md);
+  padding: 12px 16px;
+  display: flex; align-items: center; gap: 10px;
+  min-width: 260px; max-width: 340px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  transform: translateY(80px);
+  opacity: 0;
+  transition: all 0.3s cubic-bezier(0.4,0,0.2,1);
+  pointer-events: none;
+}
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast-icon { font-size: 16px; flex-shrink: 0; }
+.toast-text { flex: 1; }
+.toast-title { font-size: 12px; font-weight: 600; color: var(--txt-primary); margin-bottom: 1px; }
+.toast-sub { font-size: 10.5px; color: var(--txt-secondary); }
+
+/* Divider */
+.hr { height: 1px; background: var(--line); margin: 16px 0; }
+
+/* Key-value info rows */
+.info-rows { display: flex; flex-direction: column; gap: 0; }
+.info-row {
+  display: flex; align-items: center;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}
+.info-row:last-child { border-bottom: none; }
+.info-key { font-size: 11.5px; color: var(--txt-muted); width: 160px; flex-shrink: 0; }
+.info-val { font-size: 12px; color: var(--txt-primary); font-weight: 500; display: flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════
+     TOAST NOTIFICATION
+═══════════════════════════════════════════ -->
+<div class="toast" id="toast">
+  <div class="toast-icon" id="toast-icon">✓</div>
+  <div class="toast-text">
+    <div class="toast-title" id="toast-title">Action completed</div>
+    <div class="toast-sub" id="toast-sub">Changes saved successfully</div>
+  </div>
+</div>
+
+<div class="app">
+
+<!-- ═══════════════════════════════════════════
+     SIDEBAR
+═══════════════════════════════════════════ -->
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-mark">
+      <svg viewBox="0 0 16 16" fill="none">
+        <path d="M8 2L13 5V11L8 14L3 11V5L8 2Z" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>
+        <circle cx="8" cy="8" r="2" fill="white"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <div class="brand-name">OmniFlow</div>
+      <div class="brand-sub">Automation Platform</div>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+
+    <div class="nav-section">
+      <div class="nav-sec-label">Overview</div>
+      <div class="nav-item active" data-page="dashboard" data-perm="dashboard">
+        <div class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>
+          </svg>
+        </div>
+        Dashboard
+      </div>
+      <div class="nav-item" data-page="agents" data-perm="agents">
+        <div class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 2a3 3 0 0 1 3 3v1h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2V5a3 3 0 0 1 3-3z"/>
+            <circle cx="9" cy="13" r="1.2" fill="currentColor"/><circle cx="15" cy="13" r="1.2" fill="currentColor"/>
+            <path d="M9 17s1 1.5 3 1.5S15 17 15 17" stroke-linecap="round"/>
+          </svg>
+        </div>
+        AI Agents
+        <span class="nav-badge">5</span>
+      </div>
+      <div class="nav-item" data-page="workflows" data-perm="workflows">
+        <div class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/>
+            <path d="M7 11.5L17 6.5M7 12.5L17 17.5"/>
+          </svg>
+        </div>
+        Workflows
+        <span class="nav-badge">12</span>
+      </div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-sec-label">Modules</div>
+      <div class="nav-item" data-page="talentflow" data-perm="hr">
+        <div class="nav-icon" style="color:var(--talent-c)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+          </svg>
+        </div>
+        TalentFlow
+        <span class="nav-badge warn">3</span>
+      </div>
+      <div class="nav-item" data-page="financeflow" data-perm="finance">
+        <div class="nav-icon" style="color:var(--finance-c)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/>
+            <path d="M12 6v2m0 8v2M9.5 9.5l1.5 1 1.5-1 1.5 1 1.5-1M9.5 14.5l1.5-1 1.5 1 1.5-1 1.5 1"/>
+          </svg>
+        </div>
+        FinanceFlow
+      </div>
+      <div class="nav-item" data-page="growthflow" data-perm="sales">
+        <div class="nav-icon" style="color:var(--growth-c)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+        </div>
+        GrowthFlow
+        <span class="nav-badge">8</span>
+      </div>
+      <div class="nav-item" data-page="marketflow" data-perm="marketing">
+        <div class="nav-icon" style="color:var(--market-c)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+          </svg>
+        </div>
+        MarketFlow
+      </div>
+    </div>
+
+    <div class="nav-section">
+      <div class="nav-sec-label">Administration</div>
+      <div class="nav-item" data-page="rbac" data-perm="admin">
+        <div class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+        </div>
+        Access Control
+      </div>
+      <div class="nav-item" data-page="integrations" data-perm="integrations">
+        <div class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+          </svg>
+        </div>
+        Integrations
+        <span class="nav-badge">47</span>
+      </div>
+      <div class="nav-item" data-page="settings" data-perm="settings">
+        <div class="nav-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </div>
+        Settings
+      </div>
+    </div>
+
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="user-tile">
+      <div class="user-av" id="userAvatar">EA</div>
+      <div class="user-details">
+        <div class="user-name-txt" id="userName">Emma Anderson</div>
+        <div class="user-role-txt" id="userRoleLabel">Super Admin</div>
+      </div>
+      <div class="user-more">···</div>
+    </div>
+  </div>
+</aside>
+
+<!-- ═══════════════════════════════════════════
+     MAIN
+═══════════════════════════════════════════ -->
+<div class="main">
+
+  <!-- Topbar -->
+  <header class="topbar">
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/>
+      </svg>
+      <input class="search-input" type="text" placeholder="Search workflows, agents, modules…">
+    </div>
+
+    <div class="topbar-right">
+      <div class="role-switcher">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        <select id="roleSwitch" onchange="switchRole(this.value)">
+          <option value="super_admin">Super Admin</option>
+          <option value="ops_manager">Operations Manager</option>
+          <option value="hr_director">HR Director</option>
+          <option value="finance_manager">Finance Manager</option>
+          <option value="sales_lead">Sales Lead</option>
+          <option value="marketing_head">Marketing Head</option>
+          <option value="viewer">Viewer (Read-Only)</option>
+        </select>
+      </div>
+
+      <button class="icon-btn" onclick="toast('🔔 Notifications', '3 agent approvals pending review')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span class="notif-dot"></span>
+      </button>
+
+      <button class="icon-btn" onclick="toast('💬 Help', 'Documentation and support resources opened')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+          <circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17" stroke-width="2.5"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════
+       CONTENT PAGES
+  ═══════════════════════════════════════ -->
+  <div class="content">
+
+    <!-- ─── DASHBOARD ──────────────────────────────────────── -->
+    <div class="page active" id="page-dashboard">
+      <div class="ph">
+        <div class="ph-left">
+          <h2>Command Center</h2>
+          <p>Cross-module performance overview · AI Agents operational</p>
+        </div>
+        <div class="ph-right">
+          <button class="btn btn-ghost" onclick="toast('📊 Export', 'Dashboard report exporting…')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Export
+          </button>
+          <button class="btn btn-primary" onclick="toast('⚙️ Workflow', 'Workflow builder opened')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            New Workflow
+          </button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card c-blue">
+          <div class="sc-glow" style="background:var(--blue)"></div>
+          <div class="stat-label">Active Workflows</div>
+          <div class="stat-value">247</div>
+          <div class="stat-delta up">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+            12% from last month
+          </div>
+          <div class="sparkline">
+            <div class="spark-bar" style="height:40%;background:var(--blue)"></div>
+            <div class="spark-bar" style="height:55%;background:var(--blue)"></div>
+            <div class="spark-bar" style="height:48%;background:var(--blue)"></div>
+            <div class="spark-bar" style="height:65%;background:var(--blue)"></div>
+            <div class="spark-bar" style="height:58%;background:var(--blue)"></div>
+            <div class="spark-bar" style="height:72%;background:var(--blue)"></div>
+            <div class="spark-bar" style="height:80%;background:var(--blue)"></div>
+            <div class="spark-bar" style="height:100%;background:var(--blue)"></div>
+          </div>
+        </div>
+        <div class="stat-card c-emerald">
+          <div class="sc-glow" style="background:var(--emerald)"></div>
+          <div class="stat-label">AI Tasks Completed</div>
+          <div class="stat-value">1,842</div>
+          <div class="stat-delta up">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+            28% from last month
+          </div>
+          <div class="sparkline">
+            <div class="spark-bar" style="height:30%;background:var(--emerald)"></div>
+            <div class="spark-bar" style="height:50%;background:var(--emerald)"></div>
+            <div class="spark-bar" style="height:40%;background:var(--emerald)"></div>
+            <div class="spark-bar" style="height:70%;background:var(--emerald)"></div>
+            <div class="spark-bar" style="height:65%;background:var(--emerald)"></div>
+            <div class="spark-bar" style="height:85%;background:var(--emerald)"></div>
+            <div class="spark-bar" style="height:90%;background:var(--emerald)"></div>
+            <div class="spark-bar" style="height:100%;background:var(--emerald)"></div>
+          </div>
+        </div>
+        <div class="stat-card c-amber">
+          <div class="sc-glow" style="background:var(--amber)"></div>
+          <div class="stat-label">Revenue Pipeline</div>
+          <div class="stat-value">$2.4M</div>
+          <div class="stat-delta up">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+            18% from last month
+          </div>
+          <div class="sparkline">
+            <div class="spark-bar" style="height:55%;background:var(--amber)"></div>
+            <div class="spark-bar" style="height:45%;background:var(--amber)"></div>
+            <div class="spark-bar" style="height:60%;background:var(--amber)"></div>
+            <div class="spark-bar" style="height:70%;background:var(--amber)"></div>
+            <div class="spark-bar" style="height:65%;background:var(--amber)"></div>
+            <div class="spark-bar" style="height:80%;background:var(--amber)"></div>
+            <div class="spark-bar" style="height:88%;background:var(--amber)"></div>
+            <div class="spark-bar" style="height:100%;background:var(--amber)"></div>
+          </div>
+        </div>
+        <div class="stat-card c-violet">
+          <div class="sc-glow" style="background:var(--violet)"></div>
+          <div class="stat-label">Agent Accuracy</div>
+          <div class="stat-value">98.2%</div>
+          <div class="stat-delta up">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+            +0.4% improvement
+          </div>
+          <div class="sparkline">
+            <div class="spark-bar" style="height:90%;background:var(--violet)"></div>
+            <div class="spark-bar" style="height:88%;background:var(--violet)"></div>
+            <div class="spark-bar" style="height:92%;background:var(--violet)"></div>
+            <div class="spark-bar" style="height:94%;background:var(--violet)"></div>
+            <div class="spark-bar" style="height:91%;background:var(--violet)"></div>
+            <div class="spark-bar" style="height:96%;background:var(--violet)"></div>
+            <div class="spark-bar" style="height:98%;background:var(--violet)"></div>
+            <div class="spark-bar" style="height:100%;background:var(--violet)"></div>
+          </div>
+        </div>
+        <div class="stat-card c-teal">
+          <div class="sc-glow" style="background:var(--teal)"></div>
+          <div class="stat-label">Hours Saved</div>
+          <div class="stat-value">3,120</div>
+          <div class="stat-delta up">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>
+            340 hrs this month
+          </div>
+          <div class="sparkline">
+            <div class="spark-bar" style="height:45%;background:var(--teal)"></div>
+            <div class="spark-bar" style="height:52%;background:var(--teal)"></div>
+            <div class="spark-bar" style="height:60%;background:var(--teal)"></div>
+            <div class="spark-bar" style="height:70%;background:var(--teal)"></div>
+            <div class="spark-bar" style="height:78%;background:var(--teal)"></div>
+            <div class="spark-bar" style="height:85%;background:var(--teal)"></div>
+            <div class="spark-bar" style="height:93%;background:var(--teal)"></div>
+            <div class="spark-bar" style="height:100%;background:var(--teal)"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="g2">
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="2"><path d="M12 2a3 3 0 0 1 3 3v1h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2V5a3 3 0 0 1 3-3z"/></svg>
+              AI Agent Activity
+            </span>
+            <span class="live-indicator"><span class="live-dot"></span> All Operational</span>
+          </div>
+          <div class="card-body-0">
+            <table class="tbl">
+              <thead>
+                <tr><th>Agent</th><th>Status</th><th>Tasks Today</th><th>Accuracy</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><div class="agent-cell"><div class="agent-dot live" style="background:var(--talent-c);color:var(--talent-c)"></div>TalentAgent</div></td>
+                  <td><span class="tag green">Active</span></td>
+                  <td class="mono">48</td>
+                  <td class="mono" style="color:var(--talent-c)">97.9%</td>
+                </tr>
+                <tr>
+                  <td><div class="agent-cell"><div class="agent-dot live" style="background:var(--finance-c);color:var(--finance-c)"></div>FinanceAgent</div></td>
+                  <td><span class="tag green">Active</span></td>
+                  <td class="mono">156</td>
+                  <td class="mono" style="color:var(--finance-c)">99.1%</td>
+                </tr>
+                <tr>
+                  <td><div class="agent-cell"><div class="agent-dot live" style="background:var(--growth-c);color:var(--growth-c)"></div>GrowthAgent</div></td>
+                  <td><span class="tag green">Active</span></td>
+                  <td class="mono">92</td>
+                  <td class="mono" style="color:var(--growth-c)">98.4%</td>
+                </tr>
+                <tr>
+                  <td><div class="agent-cell"><div class="agent-dot live" style="background:var(--market-c);color:var(--market-c)"></div>MarketAgent</div></td>
+                  <td><span class="tag green">Active</span></td>
+                  <td class="mono">67</td>
+                  <td class="mono" style="color:var(--market-c)">97.2%</td>
+                </tr>
+                <tr>
+                  <td><div class="agent-cell"><div class="agent-dot live" style="background:var(--blue);color:var(--blue)"></div>InsightAgent</div></td>
+                  <td><span class="tag blue">Processing</span></td>
+                  <td class="mono">23</td>
+                  <td class="mono" style="color:var(--insight-c)">99.6%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <span class="card-title">Recent Workflow Executions</span>
+            <button class="btn btn-ghost" onclick="toast('📋 Workflows', 'Opening all workflow executions…')" style="font-size:11px;padding:5px 10px;">View All</button>
+          </div>
+          <div class="card-body">
+            <div class="timeline">
+              <div class="tl-item done">
+                <div class="tl-title">Client Onboarding — Acme Corp</div>
+                <div class="tl-desc">GrowthAgent completed all 6 steps</div>
+                <div class="tl-time">2 min ago</div>
+              </div>
+              <div class="tl-item done">
+                <div class="tl-title">Invoice Batch — 12 invoices processed</div>
+                <div class="tl-desc">FinanceAgent auto-categorized and sent</div>
+                <div class="tl-time">18 min ago</div>
+              </div>
+              <div class="tl-item pending">
+                <div class="tl-title">Performance Reviews Q4 — Pending Approvals</div>
+                <div class="tl-desc">TalentAgent awaiting manager input (3/12)</div>
+                <div class="tl-time">45 min ago</div>
+              </div>
+              <div class="tl-item done">
+                <div class="tl-title">Campaign "Winter Launch" deployed</div>
+                <div class="tl-desc">MarketAgent sent to 14,200 contacts</div>
+                <div class="tl-time">1 hr ago</div>
+              </div>
+              <div class="tl-item done">
+                <div class="tl-title">Weekly Business Report generated</div>
+                <div class="tl-desc">InsightAgent distributed to 8 stakeholders</div>
+                <div class="tl-time">3 hrs ago</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb">
+        <div class="card-head">
+          <span class="card-title">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--violet)" stroke-width="2"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="M7 11.5L17 6.5M7 12.5L17 17.5"/></svg>
+            Cross-Module Data Flow
+          </span>
+          <span class="tag purple">AI-Orchestrated</span>
+        </div>
+        <div class="card-body">
+          <div class="wf-flow">
+            <div class="wf-node">Lead Capture</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>AI Research</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>AI Follow-up</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node active">Contract ✓</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node">Onboarding</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>AI Invoicing</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node">Payment</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>AI Reports</div>
+          </div>
+          <p class="text-sm text-muted">End-to-end lead-to-revenue lifecycle. <span style="color:var(--violet)">Purple nodes</span> are handled autonomously by AI Agents. <span style="color:var(--emerald)">Green node</span> indicates current active step for latest client.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── AI AGENTS ──────────────────────────────────────── -->
+    <div class="page" id="page-agents">
+      <div class="ph">
+        <div class="ph-left">
+          <h2>AI Agents</h2>
+          <p>Autonomous digital workers powering your business operations</p>
+        </div>
+      </div>
+
+      <div class="agents-grid">
+        <div class="agent-card ac-talent">
+          <div class="agent-header">
+            <div class="agent-icon-wrap" style="background:rgba(245,158,11,0.1)">🎯</div>
+            <div class="agent-status-badge active"><div class="pulse-dot"></div> Active</div>
+          </div>
+          <div class="agent-name">TalentAgent</div>
+          <div class="agent-desc">Manages the entire employee lifecycle from recruitment through offboarding with intelligent automation.</div>
+          <div style="padding-left:8px;color:var(--txt-muted);font-size:11px;margin-bottom:12px;">48 tasks today</div>
+          <div class="prog-wrap" style="padding-left:8px">
+            <div class="prog-label-row"><span class="prog-label">Accuracy</span><span class="prog-val">97.9%</span></div>
+            <div class="prog-bar"><div class="prog-fill" style="width:97.9%;background:var(--talent-c)"></div></div>
+          </div>
+          <div class="agent-metrics">
+            <div><div class="ag-metric-label">Avg Time</div><div class="ag-metric-val" style="color:var(--talent-c)">3.2s</div></div>
+            <div><div class="ag-metric-label">Override%</div><div class="ag-metric-val" style="color:var(--emerald)">1.8%</div></div>
+            <div><div class="ag-metric-label">Tasks</div><div class="ag-metric-val">48</div></div>
+          </div>
+        </div>
+
+        <div class="agent-card ac-finance">
+          <div class="agent-header">
+            <div class="agent-icon-wrap" style="background:rgba(16,185,129,0.1)">💹</div>
+            <div class="agent-status-badge active"><div class="pulse-dot"></div> Active</div>
+          </div>
+          <div class="agent-name">FinanceAgent</div>
+          <div class="agent-desc">Handles accounting operations, financial analysis, invoice processing, and compliance monitoring.</div>
+          <div style="padding-left:8px;color:var(--txt-muted);font-size:11px;margin-bottom:12px;">156 tasks today</div>
+          <div class="prog-wrap" style="padding-left:8px">
+            <div class="prog-label-row"><span class="prog-label">Accuracy</span><span class="prog-val">99.1%</span></div>
+            <div class="prog-bar"><div class="prog-fill" style="width:99.1%;background:var(--finance-c)"></div></div>
+          </div>
+          <div class="agent-metrics">
+            <div><div class="ag-metric-label">Avg Time</div><div class="ag-metric-val" style="color:var(--finance-c)">1.8s</div></div>
+            <div><div class="ag-metric-label">Override%</div><div class="ag-metric-val" style="color:var(--emerald)">0.6%</div></div>
+            <div><div class="ag-metric-label">Tasks</div><div class="ag-metric-val">156</div></div>
+          </div>
+        </div>
+
+        <div class="agent-card ac-growth">
+          <div class="agent-header">
+            <div class="agent-icon-wrap" style="background:rgba(59,130,246,0.1)">🚀</div>
+            <div class="agent-status-badge active"><div class="pulse-dot"></div> Active</div>
+          </div>
+          <div class="agent-name">GrowthAgent</div>
+          <div class="agent-desc">Accelerates the sales cycle with lead qualification, follow-ups, contract generation, and client onboarding.</div>
+          <div style="padding-left:8px;color:var(--txt-muted);font-size:11px;margin-bottom:12px;">92 tasks today</div>
+          <div class="prog-wrap" style="padding-left:8px">
+            <div class="prog-label-row"><span class="prog-label">Accuracy</span><span class="prog-val">98.4%</span></div>
+            <div class="prog-bar"><div class="prog-fill" style="width:98.4%;background:var(--growth-c)"></div></div>
+          </div>
+          <div class="agent-metrics">
+            <div><div class="ag-metric-label">Avg Time</div><div class="ag-metric-val" style="color:var(--growth-c)">4.1s</div></div>
+            <div><div class="ag-metric-label">Override%</div><div class="ag-metric-val" style="color:var(--emerald)">2.3%</div></div>
+            <div><div class="ag-metric-label">Tasks</div><div class="ag-metric-val">92</div></div>
+          </div>
+        </div>
+
+        <div class="agent-card ac-market">
+          <div class="agent-header">
+            <div class="agent-icon-wrap" style="background:rgba(139,92,246,0.1)">📡</div>
+            <div class="agent-status-badge active"><div class="pulse-dot"></div> Active</div>
+          </div>
+          <div class="agent-name">MarketAgent</div>
+          <div class="agent-desc">Manages marketing campaigns, audience segmentation, content optimization, and performance analytics.</div>
+          <div style="padding-left:8px;color:var(--txt-muted);font-size:11px;margin-bottom:12px;">67 tasks today</div>
+          <div class="prog-wrap" style="padding-left:8px">
+            <div class="prog-label-row"><span class="prog-label">Accuracy</span><span class="prog-val">97.2%</span></div>
+            <div class="prog-bar"><div class="prog-fill" style="width:97.2%;background:var(--market-c)"></div></div>
+          </div>
+          <div class="agent-metrics">
+            <div><div class="ag-metric-label">Avg Time</div><div class="ag-metric-val" style="color:var(--market-c)">5.6s</div></div>
+            <div><div class="ag-metric-label">Override%</div><div class="ag-metric-val" style="color:var(--emerald)">3.1%</div></div>
+            <div><div class="ag-metric-label">Tasks</div><div class="ag-metric-val">67</div></div>
+          </div>
+        </div>
+
+        <div class="agent-card ac-insight">
+          <div class="agent-header">
+            <div class="agent-icon-wrap" style="background:rgba(20,184,166,0.1)">🔍</div>
+            <div class="agent-status-badge processing"><div class="pulse-dot"></div> Processing</div>
+          </div>
+          <div class="agent-name">InsightAgent</div>
+          <div class="agent-desc">Analyzes data across all modules to surface actionable insights, generate reports, and provide strategic recommendations.</div>
+          <div style="padding-left:8px;color:var(--txt-muted);font-size:11px;margin-bottom:12px;">23 tasks today</div>
+          <div class="prog-wrap" style="padding-left:8px">
+            <div class="prog-label-row"><span class="prog-label">Accuracy</span><span class="prog-val">99.6%</span></div>
+            <div class="prog-bar"><div class="prog-fill" style="width:99.6%;background:var(--insight-c)"></div></div>
+          </div>
+          <div class="agent-metrics">
+            <div><div class="ag-metric-label">Avg Time</div><div class="ag-metric-val" style="color:var(--insight-c)">8.3s</div></div>
+            <div><div class="ag-metric-label">Override%</div><div class="ag-metric-val" style="color:var(--emerald)">0.2%</div></div>
+            <div><div class="ag-metric-label">Tasks</div><div class="ag-metric-val">23</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Agent Governance & Safety Controls</span>
+          <span class="tag green"><span class="live-dot" style="display:inline-block;width:5px;height:5px;background:var(--emerald);border-radius:50%;margin-right:3px;"></span>All Active</span>
+        </div>
+        <div class="card-body-0">
+          <table class="tbl">
+            <thead><tr><th>Control</th><th>Level</th><th>Description</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>Human-in-the-Loop</td><td><span class="tag amber">Configurable</span></td><td style="color:var(--txt-muted);font-size:11.5px">Approval required for decisions above threshold</td><td><span class="tag green">Active</span></td></tr>
+              <tr><td>Audit Trail</td><td><span class="tag blue">Mandatory</span></td><td style="color:var(--txt-muted);font-size:11.5px">Complete log of all agent decisions and reasoning</td><td><span class="tag green">Active</span></td></tr>
+              <tr><td>Bias Monitoring</td><td><span class="tag purple">Continuous</span></td><td style="color:var(--txt-muted);font-size:11.5px">Fairness checks on recruitment, pricing, credit</td><td><span class="tag green">Active</span></td></tr>
+              <tr><td>Data Privacy</td><td><span class="tag blue">Mandatory</span></td><td style="color:var(--txt-muted);font-size:11.5px">PII masking, GDPR/SOC 2 enforcement</td><td><span class="tag green">Active</span></td></tr>
+              <tr><td>Explainability</td><td><span class="tag cyan">Always-On</span></td><td style="color:var(--txt-muted);font-size:11.5px">Natural language justification for every action</td><td><span class="tag green">Active</span></td></tr>
+              <tr><td>Rollback</td><td><span class="tag amber">On-Demand</span></td><td style="color:var(--txt-muted);font-size:11.5px">Reverse any agent action within 72 hours</td><td><span class="tag green">Available</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── WORKFLOWS ──────────────────────────────────────── -->
+    <div class="page" id="page-workflows">
+      <div class="ph">
+        <div class="ph-left">
+          <h2>Automation Workflows</h2>
+          <p>Pre-built and custom cross-module workflow templates</p>
+        </div>
+        <div class="ph-right">
+          <button class="btn btn-primary" onclick="toast('⚙️ Builder', 'Workflow builder opened in new panel')">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Create Workflow
+          </button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab(event,'wf-all')">All (12)</button>
+        <button class="tab-btn" onclick="switchTab(event,'wf-sales')">Sales</button>
+        <button class="tab-btn" onclick="switchTab(event,'wf-finance')">Finance</button>
+        <button class="tab-btn" onclick="switchTab(event,'wf-hr')">HR</button>
+        <button class="tab-btn" onclick="switchTab(event,'wf-marketing')">Marketing</button>
+        <button class="tab-btn" onclick="switchTab(event,'wf-cross')">Cross-Module</button>
+      </div>
+
+      <div class="tab-content active" id="wf-all">
+        <div class="wf-card">
+          <div class="wf-card-title">Lead-to-Revenue Lifecycle <span class="tag purple">Cross-Module</span></div>
+          <div class="wf-meta">
+            <span>🤖 GrowthAgent + FinanceAgent + MarketAgent</span>
+            <span>● 7 steps</span>
+            <span>⏱ Avg 4.2 days</span>
+            <span>✓ 96.8% success</span>
+          </div>
+          <div class="wf-flow">
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Lead Capture</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Research & Score</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Follow-up Emails</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node">Proposal & Contract</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Onboarding</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Invoice</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Report</div>
+          </div>
+        </div>
+
+        <div class="wf-card">
+          <div class="wf-card-title">Client Onboarding Process <span class="tag blue">Sales</span></div>
+          <div class="wf-meta"><span>🤖 GrowthAgent</span><span>● 5 steps</span><span>⏱ Avg 2.1 days</span><span>✓ 98.2% success</span></div>
+          <div class="wf-flow">
+            <div class="wf-node active">Contract Signed ✓</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Welcome Email</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Team Assignment</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Kickoff Meeting</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Progress Reports</div>
+          </div>
+        </div>
+
+        <div class="wf-card">
+          <div class="wf-card-title">Invoice Reminder System <span class="tag green">Finance</span></div>
+          <div class="wf-meta"><span>🤖 FinanceAgent</span><span>● 5 steps</span><span>⏱ Auto-escalating</span><span>✓ 99.3% success</span></div>
+          <div class="wf-flow">
+            <div class="wf-node">Due Date Monitor</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Payment Analysis</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Smart Reminder</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Escalation</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Collection</div>
+          </div>
+        </div>
+
+        <div class="wf-card">
+          <div class="wf-card-title">Employee Performance Review Cycle <span class="tag amber">HR</span></div>
+          <div class="wf-meta"><span>🤖 TalentAgent</span><span>● 5 steps</span><span>⏱ Quarterly</span><span>✓ 97.1% success</span></div>
+          <div class="wf-flow">
+            <div class="wf-node">Review Period Opens</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Data Collection</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>AI Summary</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node">Manager Review</div>
+            <div class="wf-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></div>
+            <div class="wf-node ai"><div class="wf-ai-dot"></div>Feedback Delivery</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-content" id="wf-sales"><div class="empty-state"><div style="font-size:32px;margin-bottom:12px">🚀</div><div>Sales workflows filtered view</div><p style="margin-top:8px">3 active sales workflows</p></div></div>
+      <div class="tab-content" id="wf-finance"><div class="empty-state"><div style="font-size:32px;margin-bottom:12px">💹</div><div>Finance workflows filtered view</div><p style="margin-top:8px">4 active finance workflows</p></div></div>
+      <div class="tab-content" id="wf-hr"><div class="empty-state"><div style="font-size:32px;margin-bottom:12px">🎯</div><div>HR workflows filtered view</div><p style="margin-top:8px">3 active HR workflows</p></div></div>
+      <div class="tab-content" id="wf-marketing"><div class="empty-state"><div style="font-size:32px;margin-bottom:12px">📡</div><div>Marketing workflows filtered view</div></div></div>
+      <div class="tab-content" id="wf-cross"><div class="empty-state"><div style="font-size:32px;margin-bottom:12px">🔗</div><div>Cross-module workflows</div><p style="margin-top:8px">2 orchestrated workflows</p></div></div>
+    </div>
+
+    <!-- ─── TALENTFLOW ──────────────────────────────────────── -->
+    <div class="page" id="page-talentflow">
+      <div class="ph">
+        <div class="ph-left">
+          <h2>TalentFlow</h2>
+          <p>HR Automation · Powered by TalentAgent AI</p>
+        </div>
+        <div class="ph-right">
+          <button class="btn btn-ghost" onclick="toast('📊 Export', 'HR report exported')">Export</button>
+          <button class="btn btn-primary" onclick="toast('👤 New Hire', 'Recruitment workflow started')">+ New Hire</button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card c-amber"><div class="sc-glow" style="background:var(--amber)"></div><div class="stat-label">Open Positions</div><div class="stat-value">8</div><div class="stat-delta neutral">3 pending approval</div></div>
+        <div class="stat-card c-emerald"><div class="sc-glow" style="background:var(--emerald)"></div><div class="stat-label">Active Employees</div><div class="stat-value">142</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>5 onboarded this month</div></div>
+        <div class="stat-card c-blue"><div class="sc-glow" style="background:var(--blue)"></div><div class="stat-label">Candidates in Pipeline</div><div class="stat-value">34</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>12 new this week</div></div>
+        <div class="stat-card c-violet"><div class="sc-glow" style="background:var(--violet)"></div><div class="stat-label">Attrition Risk Score</div><div class="stat-value">4.2%</div><div class="stat-delta down"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>0.8% below industry avg</div></div>
+      </div>
+
+      <div class="card mb">
+        <div class="card-head"><span class="card-title">Recruitment Pipeline</span><span class="tag amber">3 Pending Review</span></div>
+        <div class="card-body-0">
+          <table class="tbl">
+            <thead><tr><th>Candidate</th><th>Role</th><th>Stage</th><th>AI Score</th><th>Agent Action</th><th>Applied</th></tr></thead>
+            <tbody>
+              <tr><td style="font-weight:500">Sarah Chen</td><td>Senior Engineer</td><td><span class="tag green">Offer Extended</span></td><td class="mono" style="color:var(--emerald)">94/100</td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Offer sent, awaiting signature</td><td class="mono">Jan 12</td></tr>
+              <tr><td style="font-weight:500">James Rodriguez</td><td>Product Manager</td><td><span class="tag blue">Final Interview</span></td><td class="mono" style="color:var(--blue)">87/100</td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Panel interview scheduled</td><td class="mono">Jan 15</td></tr>
+              <tr><td style="font-weight:500">Priya Patel</td><td>Data Analyst</td><td><span class="tag amber">Assessment</span></td><td class="mono" style="color:var(--amber)">79/100</td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Technical test sent</td><td class="mono">Jan 18</td></tr>
+              <tr><td style="font-weight:500">Marcus Johnson</td><td>Sales Executive</td><td><span class="tag purple">Screening</span></td><td class="mono" style="color:var(--violet)">72/100</td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Background check in progress</td><td class="mono">Jan 20</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── FINANCEFLOW ──────────────────────────────────────── -->
+    <div class="page" id="page-financeflow">
+      <div class="ph">
+        <div class="ph-left">
+          <h2>FinanceFlow</h2>
+          <p>Accounting & Finance Automation · Powered by FinanceAgent AI</p>
+        </div>
+        <div class="ph-right">
+          <button class="btn btn-ghost" onclick="toast('📊 Export', 'Financial report exported')">Export</button>
+          <button class="btn btn-primary" onclick="toast('🧾 Invoice', 'New invoice workflow started')">+ New Invoice</button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card c-emerald"><div class="sc-glow" style="background:var(--emerald)"></div><div class="stat-label">Revenue (MTD)</div><div class="stat-value">$1.2M</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>14% vs last month</div></div>
+        <div class="stat-card c-blue"><div class="sc-glow" style="background:var(--blue)"></div><div class="stat-label">Invoices Processed</div><div class="stat-value">847</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>99.1% auto-processed</div></div>
+        <div class="stat-card c-amber"><div class="sc-glow" style="background:var(--amber)"></div><div class="stat-label">Outstanding</div><div class="stat-value">$84K</div><div class="stat-delta down"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>12 overdue invoices</div></div>
+        <div class="stat-card c-teal"><div class="sc-glow" style="background:var(--teal)"></div><div class="stat-label">Cash Runway</div><div class="stat-value">18 mo</div><div class="stat-delta neutral">AI forecast updated</div></div>
+      </div>
+
+      <div class="card mb">
+        <div class="card-head"><span class="card-title">Recent Transactions</span><button class="btn btn-ghost" style="font-size:11px;padding:5px 10px;" onclick="toast('📋 Transactions', 'Viewing all transactions…')">View All</button></div>
+        <div class="card-body-0">
+          <table class="tbl">
+            <thead><tr><th>Invoice #</th><th>Client</th><th>Amount</th><th>Category</th><th>Agent Action</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">INV-0847</td><td>MegaCorp</td><td class="mono" style="color:var(--emerald)">$45,000</td><td><span class="tag green">SaaS License</span></td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Auto-categorized & sent</td><td><span class="tag green">Paid</span></td></tr>
+              <tr><td class="mono">INV-0846</td><td>DataFlow Inc</td><td class="mono" style="color:var(--emerald)">$12,500</td><td><span class="tag blue">Consulting</span></td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Payment reminder sent</td><td><span class="tag amber">Due in 3d</span></td></tr>
+              <tr><td class="mono">INV-0845</td><td>RetailPro</td><td class="mono" style="color:var(--emerald)">$8,200</td><td><span class="tag purple">Integration</span></td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Second reminder queued</td><td><span class="tag red">Overdue</span></td></tr>
+              <tr><td class="mono">INV-0844</td><td>CloudBase</td><td class="mono" style="color:var(--emerald)">$22,000</td><td><span class="tag cyan">Annual License</span></td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Processed & reconciled</td><td><span class="tag green">Paid</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── GROWTHFLOW ──────────────────────────────────────── -->
+    <div class="page" id="page-growthflow">
+      <div class="ph">
+        <div class="ph-left">
+          <h2>GrowthFlow</h2>
+          <p>Sales Automation · Powered by GrowthAgent AI</p>
+        </div>
+        <div class="ph-right">
+          <button class="btn btn-ghost" onclick="toast('📊 Export', 'Sales pipeline exported')">Export</button>
+          <button class="btn btn-primary" onclick="toast('🎯 Lead', 'New lead added to pipeline')">+ Add Lead</button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card c-blue"><div class="sc-glow" style="background:var(--blue)"></div><div class="stat-label">Pipeline Value</div><div class="stat-value">$2.4M</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>18% from last month</div></div>
+        <div class="stat-card c-emerald"><div class="sc-glow" style="background:var(--emerald)"></div><div class="stat-label">Deals Won (MTD)</div><div class="stat-value">14</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>$340K closed</div></div>
+        <div class="stat-card c-amber"><div class="sc-glow" style="background:var(--amber)"></div><div class="stat-label">Active Leads</div><div class="stat-value">186</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>32 new this week</div></div>
+        <div class="stat-card c-teal"><div class="sc-glow" style="background:var(--teal)"></div><div class="stat-label">Win Rate</div><div class="stat-value">34%</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>+4% improvement</div></div>
+      </div>
+
+      <div class="card mb">
+        <div class="card-head"><span class="card-title">Sales Pipeline</span></div>
+        <div class="card-body-0">
+          <table class="tbl">
+            <thead><tr><th>Opportunity</th><th>Company</th><th>Value</th><th>Stage</th><th>Agent Action</th><th>Close Date</th></tr></thead>
+            <tbody>
+              <tr><td style="font-weight:500">Enterprise License</td><td>MegaCorp</td><td class="mono" style="color:var(--emerald)">$120,000</td><td><span class="tag green">Negotiation</span></td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Contract drafted</td><td class="mono">Mar 1</td></tr>
+              <tr><td style="font-weight:500">Platform Migration</td><td>DataFlow Inc</td><td class="mono" style="color:var(--emerald)">$85,000</td><td><span class="tag blue">Proposal</span></td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Follow-up #3 sent</td><td class="mono">Mar 15</td></tr>
+              <tr><td style="font-weight:500">Annual Renewal</td><td>CloudBase</td><td class="mono" style="color:var(--emerald)">$45,000</td><td><span class="tag purple">Renewal</span></td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Usage review complete</td><td class="mono">Mar 8</td></tr>
+              <tr><td style="font-weight:500">New Deployment</td><td>FinServ Ltd</td><td class="mono" style="color:var(--emerald)">$200,000</td><td><span class="tag amber">Discovery</span></td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Research in progress</td><td class="mono">Apr 1</td></tr>
+              <tr><td style="font-weight:500">Module Expansion</td><td>RetailPro</td><td class="mono" style="color:var(--emerald)">$32,000</td><td><span class="tag cyan">Demo</span></td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Demo scheduled</td><td class="mono">Feb 28</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── MARKETFLOW ──────────────────────────────────────── -->
+    <div class="page" id="page-marketflow">
+      <div class="ph">
+        <div class="ph-left">
+          <h2>MarketFlow</h2>
+          <p>Marketing Automation · Powered by MarketAgent AI</p>
+        </div>
+        <div class="ph-right">
+          <button class="btn btn-ghost" onclick="toast('📊 Export', 'Marketing report exported')">Export</button>
+          <button class="btn btn-primary" onclick="toast('📡 Campaign', 'Campaign builder opened')">+ New Campaign</button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card c-violet"><div class="sc-glow" style="background:var(--violet)"></div><div class="stat-label">Active Campaigns</div><div class="stat-value">12</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>3 launched this week</div></div>
+        <div class="stat-card c-blue"><div class="sc-glow" style="background:var(--blue)"></div><div class="stat-label">Leads Generated</div><div class="stat-value">842</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>45% from last month</div></div>
+        <div class="stat-card c-emerald"><div class="sc-glow" style="background:var(--emerald)"></div><div class="stat-label">Email Open Rate</div><div class="stat-value">28.4%</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>+3.2% improvement</div></div>
+        <div class="stat-card c-amber"><div class="sc-glow" style="background:var(--amber)"></div><div class="stat-label">Ad Spend (MTD)</div><div class="stat-value">$34K</div><div class="stat-delta neutral">ROAS 4.2×</div></div>
+      </div>
+
+      <div class="card mb">
+        <div class="card-head"><span class="card-title">Active Campaigns</span></div>
+        <div class="card-body-0">
+          <table class="tbl">
+            <thead><tr><th>Campaign</th><th>Channel</th><th>Audience</th><th>Leads</th><th>Agent Action</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td style="font-weight:500">Winter Product Launch</td><td><span class="tag blue">Email + Ads</span></td><td class="mono">14,200</td><td class="mono" style="color:var(--emerald)">186</td><td style="color:var(--txt-muted);font-size:11.5px">🤖 A/B testing active</td><td><span class="tag green">Live</span></td></tr>
+              <tr><td style="font-weight:500">Enterprise Webinar Series</td><td><span class="tag purple">Multi-channel</span></td><td class="mono">3,400</td><td class="mono" style="color:var(--emerald)">92</td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Follow-up sequence</td><td><span class="tag green">Live</span></td></tr>
+              <tr><td style="font-weight:500">SEO Content Push</td><td><span class="tag cyan">Organic</span></td><td class="mono">—</td><td class="mono" style="color:var(--emerald)">124</td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Content optimization</td><td><span class="tag green">Live</span></td></tr>
+              <tr><td style="font-weight:500">Retargeting Q1</td><td><span class="tag amber">Paid Ads</span></td><td class="mono">8,600</td><td class="mono" style="color:var(--blue)">67</td><td style="color:var(--txt-muted);font-size:11.5px">🤖 Budget reallocation</td><td><span class="tag blue">Optimizing</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── RBAC ──────────────────────────────────────────── -->
+    <div class="page" id="page-rbac">
+      <div class="ph">
+        <div class="ph-left">
+          <h2>Access Control</h2>
+          <p>Role-Based Access Control · 7 roles defined · All permissions enforced</p>
+        </div>
+        <div class="ph-right">
+          <button class="btn btn-ghost" onclick="toast('📊 Export', 'Permission matrix exported')">Export Matrix</button>
+          <button class="btn btn-primary" onclick="toast('🔐 Role', 'New role creation form opened')">+ Create Role</button>
+        </div>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab(event,'rbac-matrix')">Permission Matrix</button>
+        <button class="tab-btn" onclick="switchTab(event,'rbac-roles')">Role Definitions</button>
+        <button class="tab-btn" onclick="switchTab(event,'rbac-agents')">AI Agent Controls</button>
+        <button class="tab-btn" onclick="switchTab(event,'rbac-audit')">Audit Log</button>
+      </div>
+
+      <div class="tab-content active" id="rbac-matrix">
+        <div class="card mb">
+          <div class="card-head"><span class="card-title">Module Access Matrix</span><span class="tag blue">7 Roles</span></div>
+          <div class="card-body-0">
+            <div class="rbac-wrap">
+              <table class="rbac-table">
+                <thead>
+                  <tr><th>Permission</th><th>Super Admin</th><th>Ops Mgr</th><th>HR Dir</th><th>Finance Mgr</th><th>Sales Lead</th><th>Mktg Head</th><th>Viewer</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td>Dashboard — View</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td></tr>
+                  <tr><td>Dashboard — Configure</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>TalentFlow — View</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="chk">✓</td></tr>
+                  <tr><td>TalentFlow — Edit</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>TalentFlow — Admin</td><td class="chk">✓</td><td class="cross">—</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>FinanceFlow — View</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="chk">✓</td><td class="partial">◐</td><td class="cross">—</td><td class="chk">✓</td></tr>
+                  <tr><td>FinanceFlow — Edit</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>FinanceFlow — Approve</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>GrowthFlow — View</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="partial">◐</td><td class="chk">✓</td><td class="partial">◐</td><td class="chk">✓</td></tr>
+                  <tr><td>GrowthFlow — Edit</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>GrowthFlow — Admin</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>MarketFlow — View</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="partial">◐</td><td class="chk">✓</td><td class="chk">✓</td></tr>
+                  <tr><td>Workflows — Create</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td></tr>
+                  <tr><td>AI Agents — Configure</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>AI Agents — Override</td><td class="chk">✓</td><td class="chk">✓</td><td class="partial">◐</td><td class="partial">◐</td><td class="partial">◐</td><td class="partial">◐</td><td class="cross">—</td></tr>
+                  <tr><td>RBAC — Manage Roles</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>Audit Log — View</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="padding:12px 18px;font-size:10.5px;color:var(--txt-muted);border-top:1px solid var(--line)">
+              <span style="color:var(--emerald);margin-right:12px">✓ Full Access</span>
+              <span style="color:var(--amber);margin-right:12px">◐ Partial / Own Module Only</span>
+              <span>— No Access</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-content" id="rbac-roles">
+        <div class="g-auto">
+          <div class="card"><div class="card-head"><span class="card-title">Super Admin</span><span class="tag red">Highest Privilege</span></div><div class="card-body"><p class="text-sm text-secondary lh">Full access to all modules, workflows, AI agents, and system settings. Can manage roles, permissions, integrations, billing, and compliance. Can override any AI Agent decision. Access to all audit logs.</p></div></div>
+          <div class="card"><div class="card-head"><span class="card-title">Operations Manager</span><span class="tag blue">Cross-Module</span></div><div class="card-body"><p class="text-sm text-secondary lh">View and edit access across all modules. Can configure dashboards, manage workflows, and view AI agent activity. Cannot manage RBAC roles or system-level settings.</p></div></div>
+          <div class="card"><div class="card-head"><span class="card-title">HR Director</span><span class="tag amber">TalentFlow</span></div><div class="card-body"><p class="text-sm text-secondary lh">Full admin access to TalentFlow module. Can manage employees, recruitment, reviews, and compliance. View-only access to dashboard. Can override TalentAgent within HR context.</p></div></div>
+          <div class="card"><div class="card-head"><span class="card-title">Finance Manager</span><span class="tag green">FinanceFlow</span></div><div class="card-body"><p class="text-sm text-secondary lh">Full admin access to FinanceFlow. Can process invoices, manage expenses, approve payments, and generate financial reports. Partial view of sales pipeline (revenue data only).</p></div></div>
+          <div class="card"><div class="card-head"><span class="card-title">Sales Lead</span><span class="tag cyan">GrowthFlow</span></div><div class="card-body"><p class="text-sm text-secondary lh">Full admin access to GrowthFlow. Can manage leads, opportunities, contracts, and client onboarding. Partial view of FinanceFlow and MarketFlow. Can override GrowthAgent.</p></div></div>
+          <div class="card"><div class="card-head"><span class="card-title">Marketing Head</span><span class="tag purple">MarketFlow</span></div><div class="card-body"><p class="text-sm text-secondary lh">Full admin access to MarketFlow. Can manage campaigns, audiences, content, and analytics. Partial view of GrowthFlow (lead attribution). Can override MarketAgent.</p></div></div>
+          <div class="card"><div class="card-head"><span class="card-title">Viewer</span><span class="tag plain">Read Only</span></div><div class="card-body"><p class="text-sm text-secondary lh">Read-only access across all modules where granted. Can view dashboards, reports, and workflow statuses. Cannot edit, create, approve records, or configure AI agents.</p></div></div>
+        </div>
+      </div>
+
+      <div class="tab-content" id="rbac-agents">
+        <div class="card mb">
+          <div class="card-head"><span class="card-title">AI Agent Permission Controls</span><span class="tag purple">Governance Layer</span></div>
+          <div class="card-body-0">
+            <div class="rbac-wrap">
+              <table class="rbac-table">
+                <thead><tr><th>AI Agent Control</th><th>Super Admin</th><th>Ops Mgr</th><th>HR Dir</th><th>Finance Mgr</th><th>Sales Lead</th><th>Mktg Head</th><th>Viewer</th></tr></thead>
+                <tbody>
+                  <tr><td>View Agent Decisions</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td></tr>
+                  <tr><td>Override TalentAgent</td><td class="chk">✓</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>Override FinanceAgent</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>Override GrowthAgent</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>Override MarketAgent</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="chk">✓</td><td class="cross">—</td></tr>
+                  <tr><td>Configure Autonomy Level</td><td class="chk">✓</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>Set Approval Thresholds</td><td class="chk">✓</td><td class="partial">◐</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>View Audit Trails</td><td class="chk">✓</td><td class="chk">✓</td><td class="partial">◐</td><td class="partial">◐</td><td class="partial">◐</td><td class="partial">◐</td><td class="cross">—</td></tr>
+                  <tr><td>Rollback Agent Actions</td><td class="chk">✓</td><td class="partial">◐</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                  <tr><td>Disable / Enable Agents</td><td class="chk">✓</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td><td class="cross">—</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-content" id="rbac-audit">
+        <div class="card">
+          <div class="card-head"><span class="card-title">Access Audit Log</span><span class="tag blue">Last 24 Hours</span></div>
+          <div class="card-body-0">
+            <table class="tbl">
+              <thead><tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Module</th><th>Result</th></tr></thead>
+              <tbody>
+                <tr><td class="mono">14:32</td><td>Emma Anderson</td><td><span class="tag red">Super Admin</span></td><td style="color:var(--txt-primary);font-size:12px">Modified RBAC permissions</td><td>Settings</td><td><span class="tag green">Allowed</span></td></tr>
+                <tr><td class="mono">14:18</td><td>David Park</td><td><span class="tag amber">HR Director</span></td><td style="color:var(--txt-primary);font-size:12px">Approved hire — Sarah Chen</td><td>TalentFlow</td><td><span class="tag green">Allowed</span></td></tr>
+                <tr><td class="mono">13:55</td><td>Lisa Wong</td><td><span class="tag green">Finance Mgr</span></td><td style="color:var(--txt-primary);font-size:12px">Approved invoice INV-0847</td><td>FinanceFlow</td><td><span class="tag green">Allowed</span></td></tr>
+                <tr><td class="mono">13:42</td><td>Mark Stevens</td><td><span class="tag cyan">Sales Lead</span></td><td style="color:var(--txt-primary);font-size:12px">Attempted RBAC edit</td><td>Settings</td><td><span class="tag red">Denied</span></td></tr>
+                <tr><td class="mono">13:30</td><td>Jane Cooper</td><td><span class="tag plain">Viewer</span></td><td style="color:var(--txt-primary);font-size:12px">Attempted invoice edit</td><td>FinanceFlow</td><td><span class="tag red">Denied</span></td></tr>
+                <tr><td class="mono">12:15</td><td>🤖 GrowthAgent</td><td><span class="tag purple">AI Agent</span></td><td style="color:var(--txt-primary);font-size:12px">Auto-generated contract (escalated)</td><td>GrowthFlow</td><td><span class="tag amber">Approval Req.</span></td></tr>
+                <tr><td class="mono">11:48</td><td>🤖 FinanceAgent</td><td><span class="tag purple">AI Agent</span></td><td style="color:var(--txt-primary);font-size:12px">Batch invoices processed</td><td>FinanceFlow</td><td><span class="tag green">Allowed</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── INTEGRATIONS ──────────────────────────────────────── -->
+    <div class="page" id="page-integrations">
+      <div class="ph">
+        <div class="ph-left">
+          <h2>Integration Ecosystem</h2>
+          <p>500+ pre-built connectors across all business categories</p>
+        </div>
+        <div class="ph-right">
+          <button class="btn btn-primary" onclick="toast('🔌 Connect', 'Integration marketplace opened')">+ Add Integration</button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card c-emerald"><div class="sc-glow" style="background:var(--emerald)"></div><div class="stat-label">Active Connectors</div><div class="stat-value">47</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>All healthy</div></div>
+        <div class="stat-card c-blue"><div class="sc-glow" style="background:var(--blue)"></div><div class="stat-label">Available</div><div class="stat-value">500+</div><div class="stat-delta neutral">Across 7 categories</div></div>
+        <div class="stat-card c-violet"><div class="sc-glow" style="background:var(--violet)"></div><div class="stat-label">Data Synced Today</div><div class="stat-value">2.4M</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>Records processed</div></div>
+        <div class="stat-card c-teal"><div class="sc-glow" style="background:var(--teal)"></div><div class="stat-label">Uptime</div><div class="stat-value">99.8%</div><div class="stat-delta up"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="18 15 12 9 6 15"/></svg>Last 30 days</div></div>
+      </div>
+
+      <div class="intg-grid">
+        <div class="intg-card"><div class="intg-icon">☁️</div><div class="intg-info"><div class="intg-name">Salesforce</div><div class="intg-cat">CRM · GrowthFlow · Real-time</div></div><span class="tag green">Connected</span></div>
+        <div class="intg-card"><div class="intg-icon">💰</div><div class="intg-info"><div class="intg-name">QuickBooks</div><div class="intg-cat">Accounting · FinanceFlow · Real-time</div></div><span class="tag green">Connected</span></div>
+        <div class="intg-card"><div class="intg-icon">👥</div><div class="intg-info"><div class="intg-name">BambooHR</div><div class="intg-cat">HRIS · TalentFlow · Hourly</div></div><span class="tag green">Connected</span></div>
+        <div class="intg-card"><div class="intg-icon">📧</div><div class="intg-info"><div class="intg-name">Mailchimp</div><div class="intg-cat">Marketing · MarketFlow · Real-time</div></div><span class="tag green">Connected</span></div>
+        <div class="intg-card"><div class="intg-icon">💬</div><div class="intg-info"><div class="intg-name">Slack</div><div class="intg-cat">Communication · All Modules · Real-time</div></div><span class="tag green">Connected</span></div>
+        <div class="intg-card"><div class="intg-icon">📢</div><div class="intg-info"><div class="intg-name">Google Ads</div><div class="intg-cat">Advertising · MarketFlow · Hourly</div></div><span class="tag green">Connected</span></div>
+        <div class="intg-card"><div class="intg-icon">✍️</div><div class="intg-info"><div class="intg-name">DocuSign</div><div class="intg-cat">E-Signature · GrowthFlow · Event-driven</div></div><span class="tag green">Connected</span></div>
+        <div class="intg-card"><div class="intg-icon">💳</div><div class="intg-info"><div class="intg-name">Stripe</div><div class="intg-cat">Payments · FinanceFlow · Real-time</div></div><span class="tag green">Connected</span></div>
+      </div>
+    </div>
+
+    <!-- ─── SETTINGS ──────────────────────────────────────────── -->
+    <div class="page" id="page-settings">
+      <div class="ph">
+        <div class="ph-left">
+          <h2>System Settings</h2>
+          <p>Platform configuration and administration</p>
+        </div>
+        <div class="ph-right">
+          <button class="btn btn-primary" onclick="toast('✅ Saved', 'Settings saved successfully')">Save Changes</button>
+        </div>
+      </div>
+
+      <div class="g-auto">
+        <div class="card">
+          <div class="card-head"><span class="card-title">General</span></div>
+          <div class="card-body">
+            <div class="info-rows">
+              <div class="info-row"><div class="info-key">Organization</div><div class="info-val">OmniFlow Demo Corp</div></div>
+              <div class="info-row"><div class="info-key">Plan</div><div class="info-val"><span class="tag blue">Enterprise</span></div></div>
+              <div class="info-row"><div class="info-key">Timezone</div><div class="info-val">UTC−5 (Eastern)</div></div>
+              <div class="info-row"><div class="info-key">Language</div><div class="info-val">English (US)</div></div>
+              <div class="info-row"><div class="info-key">Data Region</div><div class="info-val">US-East</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span class="card-title">Security</span></div>
+          <div class="card-body">
+            <div class="info-rows">
+              <div class="info-row"><div class="info-key">MFA</div><div class="info-val"><span class="tag green">Enforced</span></div></div>
+              <div class="info-row"><div class="info-key">SSO</div><div class="info-val"><span class="tag green">SAML Active</span></div></div>
+              <div class="info-row"><div class="info-key">Encryption</div><div class="info-val"><span class="tag green">AES-256</span></div></div>
+              <div class="info-row"><div class="info-key">Session Timeout</div><div class="info-val">30 minutes</div></div>
+              <div class="info-row"><div class="info-key">API Key Rotation</div><div class="info-val">Every 90 days</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span class="card-title">Compliance</span></div>
+          <div class="card-body">
+            <div class="info-rows">
+              <div class="info-row"><div class="info-key">SOC 2 Type II</div><div class="info-val"><span class="tag green">Active</span></div></div>
+              <div class="info-row"><div class="info-key">GDPR</div><div class="info-val"><span class="tag green">Compliant</span></div></div>
+              <div class="info-row"><div class="info-key">HIPAA</div><div class="info-val"><span class="tag green">Available</span></div></div>
+              <div class="info-row"><div class="info-key">ISO 27001</div><div class="info-val"><span class="tag amber">In Progress</span></div></div>
+              <div class="info-row"><div class="info-key">Last Audit</div><div class="info-val">Jan 15, 2026</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><span class="card-title">AI Agent Config</span></div>
+          <div class="card-body">
+            <div class="info-rows">
+              <div class="info-row"><div class="info-key">Autonomy Level</div><div class="info-val"><span class="tag blue">Medium</span></div></div>
+              <div class="info-row"><div class="info-key">Approval Threshold</div><div class="info-val">$10,000</div></div>
+              <div class="info-row"><div class="info-key">Human Review</div><div class="info-val">Hiring, Payments &gt;$5K</div></div>
+              <div class="info-row"><div class="info-key">Explainability</div><div class="info-val"><span class="tag green">Always On</span></div></div>
+              <div class="info-row"><div class="info-key">Rollback Window</div><div class="info-val">72 hours</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- .content -->
+</div><!-- .main -->
+</div><!-- .app -->
+
+<script>
+// ═══════════════════════════════════════════
+// RBAC ENGINE
+// ═══════════════════════════════════════════
+const ROLES = {
+  super_admin:     { label: 'Super Admin', initials: 'EA', name: 'Emma Anderson', permissions: ['dashboard','agents','workflows','hr','finance','sales','marketing','admin','integrations','settings'] },
+  ops_manager:     { label: 'Ops Manager', initials: 'OM', name: 'Oliver Martinez', permissions: ['dashboard','agents','workflows','hr','finance','sales','marketing','integrations','settings'] },
+  hr_director:     { label: 'HR Director', initials: 'DP', name: 'David Park', permissions: ['dashboard','agents','workflows','hr'] },
+  finance_manager: { label: 'Finance Manager', initials: 'LW', name: 'Lisa Wong', permissions: ['dashboard','agents','workflows','finance'] },
+  sales_lead:      { label: 'Sales Lead', initials: 'MS', name: 'Mark Stevens', permissions: ['dashboard','agents','workflows','sales'] },
+  marketing_head:  { label: 'Marketing Head', initials: 'SC', name: 'Sarah Cooper', permissions: ['dashboard','agents','workflows','marketing'] },
+  viewer:          { label: 'Viewer', initials: 'JC', name: 'Jane Cooper', permissions: ['dashboard','agents'] },
+};
+
+const PAGE_TO_PERM = { dashboard:'dashboard', agents:'agents', workflows:'workflows', talentflow:'hr', financeflow:'finance', growthflow:'sales', marketflow:'marketing', rbac:'admin', integrations:'integrations', settings:'settings' };
+
+let currentRole = 'super_admin';
+
+function switchRole(role) {
+  currentRole = role;
+  const r = ROLES[role];
+  document.getElementById('userAvatar').textContent = r.initials;
+  document.getElementById('userName').textContent = r.name;
+  document.getElementById('userRoleLabel').textContent = r.label;
+
+  document.querySelectorAll('.nav-item[data-perm]').forEach(item => {
+    const perm = item.dataset.perm;
+    const allowed = r.permissions.includes(perm);
+    item.style.opacity = allowed ? '1' : '0.28';
+    item.style.pointerEvents = allowed ? 'auto' : 'none';
+  });
+
+  // Redirect if current page not allowed
+  const activePage = document.querySelector('.page.active');
+  if (activePage) {
+    const pageId = activePage.id.replace('page-', '');
+    const perm = PAGE_TO_PERM[pageId];
+    if (perm && !r.permissions.includes(perm)) navigateTo('dashboard');
+  }
+
+  toast('🔐 Role Changed', `Switched to ${r.label} — permissions updated`);
+}
+
+// ═══════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════
+function navigateTo(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const target = document.getElementById('page-' + page);
+  if (target) target.classList.add('active');
+  const navItem = document.querySelector(`.nav-item[data-page="${page}"]`);
+  if (navItem) navItem.classList.add('active');
+}
+
+document.querySelectorAll('.nav-item').forEach(item => {
+  item.addEventListener('click', () => {
+    const page = item.dataset.page;
+    if (page) navigateTo(page);
+  });
+});
+
+// ═══════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════
+function switchTab(e, tabId) {
+  const tabGroup = e.target.closest('.tabs');
+  tabGroup.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  e.target.classList.add('active');
+  let sibling = tabGroup.nextElementSibling;
+  while (sibling && sibling.classList.contains('tab-content')) {
+    sibling.classList.remove('active');
+    sibling = sibling.nextElementSibling;
+  }
+  const target = document.getElementById(tabId);
+  if (target) target.classList.add('active');
+}
+
+// ═══════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════
+let toastTimer;
+function toast(title, sub, isError) {
+  clearTimeout(toastTimer);
+  const el = document.getElementById('toast');
+  document.getElementById('toast-title').textContent = title;
+  document.getElementById('toast-sub').textContent = sub;
+  el.style.borderLeftColor = isError ? 'var(--rose)' : 'var(--emerald)';
+  el.classList.add('show');
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+// Init
+switchRole('super_admin');
+</script>
+</body>
+</html>

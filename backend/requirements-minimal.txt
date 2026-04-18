@@ -1,0 +1,30 @@
+# Core Framework
+fastapi==0.109.0
+uvicorn==0.27.0
+starlette==0.36.3
+python-multipart==0.0.6
+
+# Database & ORM
+sqlalchemy==2.0.23
+alembic==1.13.0
+asyncpg==0.29.0
+
+# Authentication & Security
+pyjwt==2.8.1
+python-jose==3.3.0
+passlib==1.7.4
+bcrypt==4.1.1
+
+# Data Validation
+pydantic==2.5.2
+
+# Redis & Caching
+redis==5.0.1
+aioredis==2.0.1
+
+# HTTP client
+requests==2.31.0
+httpx==0.25.0
+
+# Python environment
+python-dotenv==1.0.0

@@ -1,0 +1,111 @@
+/**
+ * OmniFlow design tokens — single source of truth for spatial, color, type, motion.
+ * Legacy CSS variables (--bg-base, --txt-primary, …) are aliased at the bottom for existing UI.
+ */
+:root {
+  /* Spatial scale — 4px base grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* Surface hierarchy */
+  --surface-base: #0a0b0f;
+  --surface-raised: #111318;
+  --surface-overlay: #181c24;
+  --surface-sunken: #07080b;
+  --surface-border: #1e2330;
+
+  /* Brand */
+  --brand-from: #6366f1;
+  --brand-to: #8b5cf6;
+  --brand-solid: #6366f1;
+  --brand-light: #818cf8;
+
+  /* Semantic */
+  --accent-green: #10b981;
+  --accent-amber: #f59e0b;
+  --accent-red: #ef4444;
+  --accent-blue: #3b82f6;
+  --accent-purple: #a855f7;
+
+  /* Text */
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #475569;
+  --text-disabled: #2d3748;
+
+  /* Typography (Next font variables applied on body) */
+  --font-sans: var(--font-inter, 'Inter'), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-jetbrains, 'JetBrains Mono'), 'Fira Code', ui-monospace, monospace;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+
+  /* Shadows */
+  --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.5), 0 1px 4px rgba(0, 0, 0, 0.3);
+  --shadow-glow-brand: 0 0 24px rgba(99, 102, 241, 0.15);
+
+  /* Motion */
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 350ms;
+
+  /* Stat card accent (override per card) */
+  --card-accent: transparent;
+
+  /* -------- Legacy aliases (Tailwind theme + existing components) -------- */
+  --bg-void: var(--surface-sunken);
+  --bg-base: var(--surface-base);
+  --bg-surface: #12151c;
+  --bg-raised: var(--surface-raised);
+  --bg-overlay: var(--surface-overlay);
+  --bg-hover: rgba(255, 255, 255, 0.04);
+  --line: var(--surface-border);
+  --line-bright: #2a3344;
+  --txt-primary: var(--text-primary);
+  --txt-secondary: var(--text-secondary);
+  --txt-muted: var(--text-muted);
+  --txt-accent: var(--brand-light);
+  --blue: var(--accent-blue);
+  --emerald: var(--accent-green);
+  --amber: var(--accent-amber);
+  --rose: var(--accent-red);
+  --violet: var(--accent-purple);
+  --teal: #14b8a6;
+  --sky: #0ea5e9;
+  --talent-c: var(--accent-amber);
+  --finance-c: var(--accent-green);
+  --growth-c: var(--accent-blue);
+  --market-c: var(--accent-purple);
+  --insight-c: #14b8a6;
+  --r-md: var(--radius-md);
+  --r-lg: var(--radius-lg);
+  --tr: var(--duration-base) var(--ease-standard);
+  --violet-dim: rgba(99, 102, 241, 0.12);
+  --emerald-dim: rgba(16, 185, 129, 0.12);
+  --blue-dim: rgba(59, 130, 246, 0.12);
+}
+
+@keyframes of-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(0.8);
+  }
+}

@@ -1,0 +1,18 @@
+syntax = "proto3";
+package omniflow.acp;
+
+// Wire envelope for Redis Streams / JetStream (versioned, backward-compatible fields).
+message Envelope {
+  int32 schema_version = 1;
+  string msg_id = 2;
+  string sender = 3;
+  string receiver = 4;
+  string msg_type = 5;
+  string content = 6;
+  string thought = 7;
+  string ts = 8;
+  string meta_json = 9;
+  string correlation_id = 10;
+  string thread_id = 11;
+  string tenant_id = 12;
+}
