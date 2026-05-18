@@ -148,7 +148,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: 'Admin',
     items: [
       { id: 'rbac', label: 'Access Control', page: 'rbac', icon: ICON.rbac },
-      { id: 'integrations', label: 'Integrations', page: 'integrations', icon: ICON.integrations, badge: 'integrations' },
+      { id: 'integrations', label: 'Integrations', page: 'integrations', icon: ICON.integrations },
       { id: 'settings', label: 'Settings', page: 'settings', icon: ICON.settings },
     ],
   },
@@ -199,12 +199,12 @@ export const Sidebar: React.FC = () => {
           ? (cat as { summary?: { connected?: number; degraded?: number; off?: number; total?: number } }).summary
           : undefined
       if (sum && typeof sum.total === 'number') {
-        const c = typeof sum.connected === 'number' ? sum.connected : 0
-        setLiveBadges((b) => ({ ...b, integrations: `${c}/${sum.total}` }))
+        const off = typeof sum.off === 'number' ? sum.off : 0
+        setLiveBadges((b) => ({ ...b, integrations_warning: off === sum.total ? '!' : '' }))
         return
       }
       const crm = Array.isArray(healthJson?.crm_providers) ? healthJson.crm_providers.length : 0
-      setLiveBadges((b) => ({ ...b, integrations: crm > 0 ? `${crm} CRM` : '—' }))
+      setLiveBadges((b) => ({ ...b, integrations_warning: crm === 0 ? '!' : '' }))
     })
   }, [])
 
@@ -216,7 +216,7 @@ export const Sidebar: React.FC = () => {
       return n ? `${n} caps` : 'Live'
     }
     if (item.badge === 'ai') return 'AI'
-    if (item.badge === 'integrations') return liveBadges.integrations ?? null
+    if (item.badge === 'integrations') return liveBadges.integrations_warning ?? null
     const live = liveBadges[item.id]
     if (live && live !== '0') return live
     return null
@@ -270,7 +270,7 @@ export const Sidebar: React.FC = () => {
                     {item.moduleColor ? (
                       <span
                         className="nav-module-dot"
-                        style={{ background: item.moduleColor, boxShadow: `0 0 8px ${item.moduleColor}55` }}
+                        style={{ color: item.moduleColor, background: item.moduleColor, boxShadow: `0 0 8px ${item.moduleColor}66` }}
                       />
                     ) : (
                       <span className="text-current opacity-90 shrink-0">{item.icon}</span>
@@ -285,10 +285,10 @@ export const Sidebar: React.FC = () => {
         ))}
       </nav>
 
-      <div className="sidebar-footer-of relative z-[1]">
-        <div className="user-avatar-of">{user?.name?.substring(0, 2).toUpperCase() || 'AD'}</div>
+      <div className="sidebar-footer-of relative z-[1] rounded-[var(--radius-md)] mx-4 px-2 py-2">
+        <div className="user-avatar-of">{user?.name?.substring(0, 1).toUpperCase() || 'A'}</div>
         <div className="user-info-of">
-          <div className="user-name-of">{user?.name || 'Administrator'}</div>
+          <div className="user-name-of">{user?.name || 'admin'}</div>
           <div className="user-role-of">{user?.role || 'Super Admin'}</div>
         </div>
       </div>

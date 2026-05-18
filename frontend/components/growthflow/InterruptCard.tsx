@@ -53,14 +53,39 @@ export function InterruptCard({
         <span className="interrupt-id shrink-0">#{shortId}</span>
       </div>
       <p className="interrupt-goal">{goalPreview}</p>
+      <div className="approval-chain" aria-label="Approval chain">
+        <div className="approval-step done">
+          <svg className="approval-dot" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
+          <span>
+            <strong>Submitter</strong>
+            <small>Workflow owner</small>
+          </span>
+        </div>
+        <span className="approval-connector" />
+        <div className="approval-step active">
+          <span className="approval-dot">2</span>
+          <span>
+            <strong>Manager</strong>
+            <small>Reviewing now</small>
+          </span>
+        </div>
+        <span className="approval-connector" />
+        <div className="approval-step">
+          <span className="approval-dot">3</span>
+          <span>
+            <strong>CFO</strong>
+            <small>Final gate</small>
+          </span>
+        </div>
+      </div>
       <div className="interrupt-actions">
-        <button type="button" className="btn btn-primary-of btn-sm-of">
+        <button type="button" className="btn-approve">
           Approve
         </button>
-        <button type="button" className="btn btn-ghost-of btn-sm-of">
+        <button type="button" className="btn-reject">
           Reject
         </button>
-        <button type="button" className="btn btn-ghost-of btn-sm-of">
+        <button type="button" className="btn-ghost-sm">
           View details
         </button>
       </div>

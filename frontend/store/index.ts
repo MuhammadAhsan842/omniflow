@@ -119,9 +119,14 @@ export const useUIStore = create<UIState>()((set) => ({
     }),
 
   addNotification: (notification) =>
-    set((state) => ({
-      notifications: [...state.notifications, notification],
-    })),
+    set((state) => {
+      const next = state.notifications.filter(
+        (n) => !(n.title === notification.title && n.message === notification.message && n.type === notification.type)
+      )
+      return {
+        notifications: [...next, notification].slice(-4),
+      }
+    }),
 
   removeNotification: (id) =>
     set((state) => ({

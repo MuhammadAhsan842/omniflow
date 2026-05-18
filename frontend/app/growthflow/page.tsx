@@ -52,10 +52,16 @@ export default function GrowthFlowPage() {
     <AppLayout>
       <div className="page-header !mb-6">
         <div>
-          <h1 className="page-title">GrowthFlow</h1>
-          <p className="text-[12px] text-txt-secondary">
-            Pipeline, automation throughput, executive health, and items waiting on human review.
-            {loading ? ' · Loading…' : ''}
+          <div className="flex items-center gap-3 mb-1">
+            <h1 className="page-title">GrowthFlow</h1>
+            {pendingHitl != null && pendingHitl > 0 && (
+              <span className="status-badge" style={{ background: 'rgba(239,68,68,0.12)', color: '#ef4444', border: '1px solid rgba(239,68,68,0.2)' }}>
+                Needs review
+              </span>
+            )}
+          </div>
+          <p className="text-[13px] text-txt-muted">
+            Sales pipeline, deal momentum, and decisions waiting on your team.
           </p>
         </div>
         <div className="flex gap-2 shrink-0">
@@ -67,20 +73,28 @@ export default function GrowthFlowPage() {
       {error ? <p className="text-[12px] text-red-400 mb-4">{error}</p> : null}
 
       <div className="stats-row grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-[12px] mb-[20px]">
-        <StatCard label="Revenue pipeline (finance roll-up)" value={formatCurrencyUsd(pipeline)} color="blue" />
-        <StatCard label="Active workflows" value={formatThousands(activeWf)} color="emerald" />
-        <StatCard label="Automation throughput" value={formatThousands(tasks)} color="amber" />
-        <StatCard label="Quality proxy (accuracy)" value={formatAgentAccuracy(acc)} color="teal" />
-        <StatCard label="Executive health (30d)" value={health != null ? `${health}/100` : '—'} color="violet" />
-        <StatCard label="HITL backlog" value={pendingHitl != null ? formatThousands(pendingHitl) : '—'} color="amber" />
+        <StatCard label="Revenue pipeline" value={formatCurrencyUsd(pipeline)} color="emerald" cardAccent="#10b981" />
+        <StatCard label="Active workflows" value={formatThousands(activeWf)} color="blue" cardAccent="#3b82f6" />
+        <StatCard label="Automated tasks (30d)" value={formatThousands(tasks)} color="amber" cardAccent="#f59e0b" />
+        <StatCard label="Agent accuracy" value={formatAgentAccuracy(acc)} color="teal" cardAccent="#06b6d4" />
+        <StatCard label="Pipeline health (30d)" value={health != null ? `${health}/100` : '—'} color="violet" cardAccent="#a855f7" />
+        <StatCard
+          label="Awaiting your review"
+          value={pendingHitl != null ? String(pendingHitl) : '—'}
+          color={pendingHitl && pendingHitl > 0 ? 'rose' : 'blue'}
+        />
       </div>
 
-      <Card title="Decision inbox" headerAction={<Badge variant="blue">{items.length} items</Badge>} noPadding>
+      <div className="decision-inbox">
+        <div className="decision-inbox-header">
+          <div className="decision-inbox-title">Decision inbox</div>
+          <span className="decision-inbox-count">{items.length || pendingHitl || 0} items</span>
+        </div>
         <div className="p-4 max-h-[480px] overflow-y-auto">
           {items.length === 0 ? (
             <EmptyState
               title="Inbox is clear"
-              description="When a workflow needs a human gate, it will show up here for review."
+              description="When a workflow needs a human decision, it will show up here for review."
             />
           ) : (
             <div>
@@ -90,7 +104,7 @@ export default function GrowthFlowPage() {
             </div>
           )}
         </div>
-      </Card>
+      </div>
     </AppLayout>
   )
 }

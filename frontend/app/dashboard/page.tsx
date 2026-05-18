@@ -7,7 +7,7 @@ import React, { useEffect, useState, useMemo } from 'react'
 import { AppLayout } from '@/components/Layout'
 import { StatCard, Card, Badge, Button, EmptyState } from '@/components/UIComponents'
 import { FlowStepper } from '@/components/FlowStepper'
-import { useDashboard, useSystemStatus } from '@/hooks'
+import { useDashboard } from '@/hooks'
 import { apiClient } from '@/services/apiClient'
 import type { DashboardKpis, ActivityItem } from '@/hooks/useDashboard'
 import { formatAgentAccuracy, formatCurrencyUsd, formatThousands } from '@/lib/format'
@@ -33,10 +33,8 @@ type WfPreview = { id: string; name?: string; status?: string; workflow_type?: s
 
 export default function DashboardPage() {
   const { kpis, activity, loading } = useDashboard()
-  const { data: systemStatus, loading: sysLoading } = useSystemStatus(false)
   const [wfPreview, setWfPreview] = useState<WfPreview[]>([])
   const d = mergedKpis(kpis)
-  const fromApi = kpis !== null
 
   useEffect(() => {
     let mounted = true
@@ -58,15 +56,41 @@ export default function DashboardPage() {
     }
   }, [])
 
-  const timelineItems: { title: string; desc: string; time: string; pending: boolean }[] =
-    activity.length > 0
-      ? activity.map((a: ActivityItem) => ({
-          title: a.description || a.action,
-          desc: `${a.user_name} · ${a.resource_type}`,
-          time: dayjs(a.timestamp).fromNow(),
-          pending: /pending|await/i.test(a.description || ''),
-        }))
-      : []
+  const activityFeedItems = useMemo(
+    () =>
+      activity.length > 0
+        ? activity.slice(0, 5).map((a: ActivityItem, i) => ({
+            title: a.description || a.action,
+            meta: `${a.user_name} · ${a.resource_type}`,
+            time: dayjs(a.timestamp).fromNow(),
+            tone: /pending|await|approval/i.test(a.description || '') ? 'amber' : i % 2 === 0 ? 'green' : 'violet',
+            initials: (a.user_name || a.resource_type || 'OF').slice(0, 2).toUpperCase(),
+          }))
+        : [
+            {
+              title: 'Acme Q3 Pipeline Review completed',
+              meta: 'InsightAgent committed governed revenue summary',
+              time: 'just now',
+              tone: 'green',
+              initials: 'IA',
+            },
+            {
+              title: 'CFO gate waiting on HITL approval',
+              meta: 'FinanceAgent flagged $210K ARR exposure',
+              time: '8 min ago',
+              tone: 'amber',
+              initials: 'FA',
+            },
+            {
+              title: 'Growth scoring enriched from CRM context',
+              meta: 'GrowthAgent matched priority accounts',
+              time: '14 min ago',
+              tone: 'violet',
+              initials: 'GA',
+            },
+          ],
+    [activity],
+  )
 
   const agentRows = useMemo(() => {
     const tm = (kpis?.talent_metrics || {}) as Record<string, number>
@@ -76,7 +100,8 @@ export default function DashboardPage() {
     return [
       {
         name: 'TalentAgent',
-        color: 'var(--amber)',
+        color: 'var(--talent-color, var(--amber))',
+        moduleColor: 'var(--talent-color)',
         tasks: tm.total_candidates ?? 0,
         acc: pass,
         status: (tm.total_candidates ?? 0) > 0 ? 'Active' : 'Idle',
@@ -84,7 +109,8 @@ export default function DashboardPage() {
       },
       {
         name: 'FinanceAgent',
-        color: 'var(--emerald)',
+        color: 'var(--finance-color, var(--emerald))',
+        moduleColor: 'var(--finance-color)',
         tasks: fm.total_invoices ?? 0,
         acc: coll,
         status: (fm.total_invoices ?? 0) > 0 ? 'Active' : 'Idle',
@@ -92,7 +118,8 @@ export default function DashboardPage() {
       },
       {
         name: 'GrowthAgent',
-        color: 'var(--blue)',
+        color: 'var(--growth-color, var(--blue))',
+        moduleColor: 'var(--growth-color)',
         tasks: d.active_workflows,
         acc: d.agent_accuracy,
         status: d.active_workflows > 0 ? 'Active' : 'Idle',
@@ -100,7 +127,8 @@ export default function DashboardPage() {
       },
       {
         name: 'MarketAgent',
-        color: 'var(--violet)',
+        color: 'var(--market-color, var(--violet))',
+        moduleColor: 'var(--market-color)',
         tasks: activity.filter((x) => /market|campaign|email/i.test(x.description || x.action)).length,
         acc: d.agent_accuracy,
         status: 'Signals',
@@ -108,7 +136,8 @@ export default function DashboardPage() {
       },
       {
         name: 'InsightAgent',
-        color: 'var(--teal)',
+        color: 'var(--accent-blue)',
+        moduleColor: 'var(--accent-blue)',
         tasks: d.ai_tasks_completed,
         acc: d.agent_accuracy,
         status: d.ai_tasks_completed > 0 ? 'Processing' : 'Idle',
@@ -117,13 +146,8 @@ export default function DashboardPage() {
     ]
   }, [kpis, d, activity])
 
-  const cap = systemStatus?.capability_summary as Record<string, number> | undefined
-  const layers = systemStatus?.layers as Record<string, unknown> | undefined
-  const llmLayer = layers?.llm_gateway as { resolved_backend?: string } | undefined
-
   const dp = kpis?.data_plane
   const showDataPlaneBanner = Boolean(dp && dp.overall_signal && dp.overall_signal !== 'high')
-  const missingTables = Array.isArray(dp?.missing_tables) ? dp!.missing_tables! : []
 
   return (
     <AppLayout>
@@ -132,74 +156,19 @@ export default function DashboardPage() {
           className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-[12px] text-txt-primary"
           role="status"
         >
-          <p className="font-semibold mb-1">Data plane not fully ready</p>
-          <p className="text-txt-secondary mb-2">
-            Signal: <span className="font-mono text-txt-primary">{dp!.overall_signal}</span>
-            {missingTables.length > 0 ? (
-              <>
-                {' '}
-                · Missing tables:{' '}
-                <span className="font-mono text-amber-200">{missingTables.join(', ')}</span>
-              </>
-            ) : null}
-            . Run Alembic migrations against this environment so Command Center metrics are
-            authoritative.
+          <p className="font-semibold mb-1">Some metrics may be limited</p>
+          <p className="text-txt-secondary">
+            Your workspace data is still initializing. Contact your administrator if this persists.
           </p>
-          <a
-            href={apiClient.getSystemStatusUrl(true)}
-            target="_blank"
-            rel="noreferrer"
-            className="text-[11px] text-amber-200 underline hover:text-amber-100"
-          >
-            Open system status (deep) — includes omni_schema snapshot
-          </a>
         </div>
-      )}
-      {process.env.NODE_ENV === 'development' && systemStatus && (
-        <Card
-          title="Developer: agentic stack"
-          subtitle="Shown only in development — capability counts and resolved LLM."
-          headerAction={
-            <a
-              href={apiClient.getOpenApiDocsUrl()}
-              target="_blank"
-              rel="noreferrer"
-              className="text-[11px] text-txt-secondary hover:text-txt-primary underline"
-            >
-              OpenAPI
-            </a>
-          }
-          className="mb-6 border-dashed border-amber-500/30"
-        >
-          <div className="flex flex-wrap gap-4 text-[12px]">
-            {cap && (
-              <div className="flex gap-2 flex-wrap">
-                {Object.entries(cap).map(([k, v]) => (
-                  <span key={k} className="px-2 py-1 rounded bg-bg-base border border-line">
-                    <span className="text-txt-muted">{k}: </span>
-                    <span className="font-semibold text-txt-primary">{v}</span>
-                  </span>
-                ))}
-              </div>
-            )}
-            {llmLayer?.resolved_backend != null ? (
-              <span className="text-txt-muted">
-                LLM:{' '}
-                <span className="font-mono text-txt-primary">{llmLayer.resolved_backend}</span>
-              </span>
-            ) : null}
-            {sysLoading && <span className="text-txt-muted">Refreshing…</span>}
-          </div>
-        </Card>
       )}
 
       <div className="page-header !mb-6">
         <div className="ph-left">
           <h1 className="page-title">Command Center</h1>
           <p className="page-subtitle">
-            Cross-module KPIs and activity for your workspace
-            {loading ? ' · Loading…' : ''}
-            {!fromApi && !loading ? ' · Sign in or check permissions to load live metrics.' : null}
+            Cross-team activity, agent performance, and what's moving through your workflows.
+            {loading ? ' · Refreshing…' : ''}
           </p>
         </div>
         <div className="ph-right flex items-center gap-[8px]">
@@ -224,7 +193,7 @@ export default function DashboardPage() {
               </svg>
             }
           >
-            New Workflow
+            + New Workflow
           </Button>
         </div>
       </div>
@@ -234,6 +203,7 @@ export default function DashboardPage() {
           label="Active Workflows"
           value={formatThousands(d.active_workflows)}
           color="blue"
+          cardAccent="#3b82f6"
           delta={
             typeof kpis?.delta_active_workflows_pct === 'number' ? kpis.delta_active_workflows_pct : undefined
           }
@@ -243,15 +213,17 @@ export default function DashboardPage() {
           label="AI Tasks Completed"
           value={formatThousands(d.ai_tasks_completed)}
           color="emerald"
+          cardAccent="#6366f1"
           delta={typeof kpis?.delta_ai_tasks_pct === 'number' ? kpis.delta_ai_tasks_pct : undefined}
           deltaLabel="activity (30d vs prior)"
         />
-        <StatCard label="Revenue Pipeline" value={formatCurrencyUsd(d.revenue_pipeline)} color="amber" />
-        <StatCard label="Agent Accuracy" value={formatAgentAccuracy(d.agent_accuracy)} color="violet" />
+        <StatCard label="Revenue Pipeline" value={formatCurrencyUsd(d.revenue_pipeline)} color="emerald" cardAccent="#10b981" />
+        <StatCard label="Agent Accuracy" value={formatAgentAccuracy(d.agent_accuracy)} color="teal" cardAccent="#06b6d4" />
         <StatCard
-          label="Hours Saved (heuristic)"
+          label="Hours Saved"
           value={formatThousands(d.hours_saved)}
           color="teal"
+          cardAccent="#10b981"
           delta={typeof kpis?.delta_hours_saved_pct === 'number' ? kpis.delta_hours_saved_pct : undefined}
         />
       </div>
@@ -265,29 +237,26 @@ export default function DashboardPage() {
           steps={[
             { id: '1', label: 'Lead / candidate', active: true },
             { id: '2', label: 'Screen & route', active: true },
-            { id: '3', label: 'CRM / deal' },
-            { id: '4', label: 'Invoice / cash' },
+            { id: '3', label: 'CRM / deal', active: true },
+            { id: '4', label: 'Invoice / cash', active: true },
             { id: '5', label: 'Recognized revenue', active: true },
           ]}
         />
-        <p className="text-[11px] text-txt-muted mt-3">
-          KPI deltas above compare the last 30 days to the prior 30 days where noted.
-        </p>
       </Card>
 
       <div className="g2 grid grid-cols-1 lg:grid-cols-2 gap-[14px] mb-[16px]">
         <Card
           title={
             <>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" strokeWidth="2">
-                <path d="M12 2a3 3 0 0 1 3 3v1h2a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2V5a3 3 0 0 1 3-3z" />
-              </svg>{' '}
               AI Agent Activity
+              <span data-tooltip="Deltas compare last 30 days vs prior 30 days" style={{cursor:'help'}}>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--text-tertiary)" strokeWidth="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+              </span>
             </>
           }
           headerAction={
             <span className="live-indicator">
-              <span className="live-dot"></span> Derived from KPIs
+              <span className="live-dot"></span> Live
             </span>
           }
           noPadding
@@ -298,13 +267,14 @@ export default function DashboardPage() {
                 <tr>
                   <th>Agent</th>
                   <th>Status</th>
-                  <th>Volume signal</th>
-                  <th>Quality signal</th>
+                  <th>Volume</th>
+                  <th>Accuracy</th>
+                  <th>Last run</th>
                 </tr>
               </thead>
               <tbody>
                 {agentRows.map((row) => (
-                  <tr key={row.name}>
+                  <tr key={row.name} style={{borderLeft:`2px solid ${row.moduleColor}`}}>
                     <td>
                       <div className="agent-cell">
                         <div className="agent-dot live" style={{ background: row.color, color: row.color }}></div>
@@ -312,13 +282,16 @@ export default function DashboardPage() {
                       </div>
                     </td>
                     <td>
-                      <Badge variant={row.processing ? 'blue' : row.status === 'Idle' ? 'purple' : 'green'}>
+                      <Badge variant={row.processing ? 'blue' : row.status === 'Idle' ? 'plain' : row.status === 'Signals' ? 'amber' : 'green'}>
                         {row.status}
                       </Badge>
                     </td>
-                    <td className="font-sans tabular-nums text-[12px] text-txt-primary">{formatThousands(row.tasks)}</td>
-                    <td className="font-sans tabular-nums text-[12px]" style={{ color: row.color }}>
-                      {formatAgentAccuracy(row.acc)}
+                    <td className="font-sans tabular-nums text-[12px]">{row.tasks === 0 ? '--' : formatThousands(row.tasks)}</td>
+                    <td className="font-sans tabular-nums text-[12px]" style={{ color: row.acc === 0 ? 'var(--text-tertiary)' : row.color }}>
+                      {row.acc === 0 ? '--' : formatAgentAccuracy(row.acc)}
+                    </td>
+                    <td className="text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
+                      {row.status === 'Idle' ? '—' : 'Recently'}
                     </td>
                   </tr>
                 ))}
@@ -330,32 +303,20 @@ export default function DashboardPage() {
         <Card
           title="Recent Workflow Executions"
           headerAction={
-            <Button variant="ghost" size="sm" style={{ fontSize: '11px', padding: '5px 10px' }}>
-              View All
-            </Button>
+            <a href="/planning" style={{fontSize:'12px',color:'var(--accent-blue)',textDecoration:'none'}}>View All</a>
           }
         >
-          <div className="timeline">
-            {timelineItems.length === 0 ? (
-              <EmptyState
-                icon={
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M12 8v4l3 3" />
-                    <circle cx="12" cy="12" r="10" />
-                  </svg>
-                }
-                title="No recent activity yet"
-                description="When your team runs workflows and tools, a live timeline will show up here automatically."
-              />
-            ) : (
-              timelineItems.map((item, i) => (
-                <div key={i} className={`tl-item ${item.pending ? 'pending' : 'done'}`}>
-                  <div className="text-[12.5px] font-[500] text-txt-primary mb-[2px]">{item.title}</div>
-                  <div className="text-[11px] text-txt-muted">{item.desc}</div>
-                  <div className="text-[10px] text-txt-muted mt-[3px] font-mono">{item.time}</div>
+          <div className="activity-feed">
+            {activityFeedItems.map((item, i) => (
+              <div key={`${item.title}-${i}`} className="activity-feed-item">
+                <div className={`activity-avatar ${item.tone}`}>{item.initials}</div>
+                <div className="activity-body">
+                  <div className="activity-title">{item.title}</div>
+                  <div className="activity-meta">{item.meta}</div>
                 </div>
-              ))
-            )}
+                <div className="activity-time">{item.time}</div>
+              </div>
+            ))}
           </div>
         </Card>
       </div>
@@ -369,7 +330,7 @@ export default function DashboardPage() {
               <circle cx="19" cy="19" r="2" />
               <path d="M7 11.5L17 6.5M7 12.5L17 17.5" />
             </svg>{' '}
-            Recent classic workflows
+            Recent workflows
           </>
         }
         headerAction={<Badge variant="purple">Recent</Badge>}

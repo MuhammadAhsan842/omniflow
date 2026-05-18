@@ -25,8 +25,8 @@ const MATRIX_ROWS: [string, string[]][] = [
 ]
 
 function Cell({ v }: { v: string }) {
-  if (v === '✓') return <td className="chk">✓</td>
-  if (v === '◐') return <td className="partial">◐</td>
+  if (v === '✓') return <td className="chk"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12"/></svg></td>
+  if (v === '◐') return <td className="partial"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 0 1 0 20" fill="currentColor" opacity="0.3"/></svg></td>
   return <td className="cross">—</td>
 }
 
@@ -45,11 +45,6 @@ export default function RbacPage() {
           <Button variant="primary">+ Create Role</Button>
         </div>
       </div>
-
-      <p className="text-[11px] text-txt-muted mb-4">
-        RBAC screens mirror the HTML prototype. Role enforcement is implemented in the FastAPI <code className="text-[10px]">require_permission</code>{' '}
-        dependency — there is no separate <code className="text-[10px]">/rbac</code> router in <code className="text-[10px]">main.py</code>.
-      </p>
 
       <div className="tabs">
         {[
@@ -98,7 +93,7 @@ export default function RbacPage() {
             </table>
           </div>
           <div className="px-[18px] py-3 text-[10.5px] text-txt-muted border-t border-line">
-            <span className="text-emerald-400 mr-3">✓ Full Access</span>
+            <span className="text-emerald-400 mr-3"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{display:'inline',verticalAlign:'middle',marginRight:'2px'}}><polyline points="20 6 9 17 4 12"/></svg> Full Access</span>
             <span className="text-amber-400 mr-3">◐ Partial / Own Module Only</span>
             <span>— No Access</span>
           </div>
@@ -189,8 +184,8 @@ export default function RbacPage() {
                 ['13:55', 'Lisa Wong', 'Finance Mgr', 'green', 'Approved invoice INV-0847', 'FinanceFlow', 'Allowed', 'green'],
                 ['13:42', 'Mark Stevens', 'Sales Lead', 'cyan', 'Attempted RBAC edit', 'Settings', 'Denied', 'red'],
                 ['13:30', 'Jane Cooper', 'Viewer', 'plain', 'Attempted invoice edit', 'FinanceFlow', 'Denied', 'red'],
-                ['12:15', '🤖 GrowthAgent', 'AI Agent', 'purple', 'Auto-generated contract (escalated)', 'GrowthFlow', 'Approval Req.', 'amber'],
-                ['11:48', '🤖 FinanceAgent', 'AI Agent', 'purple', 'Batch invoices processed', 'FinanceFlow', 'Allowed', 'green'],
+                ['12:15', 'GrowthAgent', 'AI Agent', 'purple', 'Auto-generated contract (escalated)', 'GrowthFlow', 'Approval Req.', 'amber'],
+                ['11:48', 'FinanceAgent', 'AI Agent', 'purple', 'Batch invoices processed', 'FinanceFlow', 'Allowed', 'green'],
               ].map(([time, user, role, rv, action, mod, res, resv]) => (
                 <tr key={String(time) + String(user)}>
                   <td className="mono">{time}</td>
