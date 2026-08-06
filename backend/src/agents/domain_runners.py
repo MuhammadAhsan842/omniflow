@@ -94,45 +94,115 @@ def _append_web_snippets_to_output(draft: str, web_block: str, max_total: int = 
     return draft + sep + (web_block[:room] if room > 0 else "") + "\n…(truncated)"
 
 
-def _build_step_results_brief(step_results: Dict[str, Any], limit: int = 6) -> str:
+# Per-role context isolation rules.
+#
+# Before this change, every agent saw EVERY prior step's output regardless of
+# role — so the GrowthAgent's prompt window contained Finance/Talent/Market
+# work and started emitting "## finance", "## talent" sections of its own.
+#
+# Insight is the meta-orchestrator and legitimately needs to see everything.
+# Domain agents should see ONLY their own-role history + system events +
+# Insight's coordinating output, so they stay in their lane.
+_AGENT_VISIBLE_ROLES: Dict[str, set[str]] = {
+    "insight": {"insight", "growth", "finance", "talent", "market", "system"},
+    "growth":  {"growth", "insight", "system"},
+    "finance": {"finance", "insight", "system"},
+    "talent":  {"talent", "insight", "system"},
+    "market":  {"market", "insight", "system"},
+}
+
+
+def _visible_roles_for(agent: str) -> set[str]:
+    return _AGENT_VISIBLE_ROLES.get(agent, _AGENT_VISIBLE_ROLES["insight"])
+
+
+def _build_step_results_brief(
+    step_results: Dict[str, Any],
+    *,
+    for_agent: str = "insight",
+    limit: int = 6,
+) -> str:
     if not isinstance(step_results, dict) or not step_results:
         return ""
+    visible = _visible_roles_for(for_agent)
+    # Filter to role-visible steps only (Insight sees everything).
+    filtered = {
+        sid: r
+        for sid, r in step_results.items()
+        if isinstance(r, dict) and (r.get("agent") in visible or for_agent == "insight")
+    }
+    if not filtered:
+        return ""
     lines: List[str] = []
-    for sid, r in list(step_results.items())[-limit:]:
-        if not isinstance(r, dict):
-            continue
+    # CRM rows: only included if at least one filtered step contributes them
+    # (e.g. growth/insight steps). Avoids leaking unrelated peer data.
+    crm_rows_all: List[Dict[str, Any]] = []
+    for _sid, r in filtered.items():
+        if isinstance(r.get("crm_results"), list):
+            crm_rows_all.extend(r["crm_results"])
+    for sid, r in list(filtered.items())[-limit:]:
         lines.append(
             f"- {sid}: agent={r.get('agent')} status={r.get('status')} "
             f"crm_results={len(r.get('crm_results') or [])} "
             f"output={str(r.get('output', ''))[:220]}"
         )
-    if not lines:
-        return ""
-    return "\nRecent step results:\n" + "\n".join(lines)
+    brief = ""
+    if lines:
+        brief += (
+            f"\nRecent step results (filtered for {for_agent}-visible roles "
+            f"= {sorted(visible)}):\n" + "\n".join(lines)
+        )
+    if crm_rows_all:
+        crm_json = json.dumps(crm_rows_all[:60], default=str)[:6000]
+        brief += (
+            "\n--- CRM records already fetched in this run "
+            "(score / flag these directly; do not re-query) ---\n" + crm_json
+        )
+    return brief
 
 
-def _build_wave_shared_brief(wave_ctx: Dict[str, Any]) -> str:
+def _build_wave_shared_brief(
+    wave_ctx: Dict[str, Any],
+    *,
+    for_agent: str = "insight",
+) -> str:
     if not isinstance(wave_ctx, dict) or not wave_ctx:
         return ""
     peers = wave_ctx.get("peers")
     if not isinstance(peers, dict) or not peers:
         return ""
+    visible = _visible_roles_for(for_agent)
+    filtered_peers = {
+        sid: item
+        for sid, item in peers.items()
+        if isinstance(item, dict) and (item.get("agent") in visible or for_agent == "insight")
+    }
+    if not filtered_peers:
+        return ""
     lines: List[str] = []
-    for sid, item in list(peers.items())[:8]:
-        if not isinstance(item, dict):
-            continue
+    for sid, item in list(filtered_peers.items())[:8]:
         lines.append(
             f"- peer {sid}: agent={item.get('agent')} status={item.get('status')} "
             f"crm_results_count={item.get('crm_results_count')} "
             f"output={str(item.get('output_preview', ''))[:180]}"
         )
-    if not lines:
-        return ""
-    return (
-        "\nSame-wave peer context (second pass):\n"
-        + f"peer_count={wave_ctx.get('peer_count')} crm_rows_total={wave_ctx.get('crm_rows_total')}\n"
+    brief = (
+        f"\nSame-wave peer context (second pass, filtered for {for_agent}):\n"
+        f"peer_count={len(filtered_peers)} of {wave_ctx.get('peer_count')} "
+        f"crm_rows_total={wave_ctx.get('crm_rows_total')}\n"
         + "\n".join(lines)
     )
+    # CRM rows visible to this agent: only if growth/insight is in its visible
+    # set (the roles that legitimately operate on CRM).
+    if {"growth", "insight"} & visible:
+        crm_rows = wave_ctx.get("crm_results")
+        if isinstance(crm_rows, list) and crm_rows:
+            crm_json = json.dumps(crm_rows, default=str)[:6000]
+            brief += (
+                "\n--- Peer CRM records fetched this wave "
+                "(score / flag these directly; do not re-query) ---\n" + crm_json
+            )
+    return brief
 
 
 async def _synthesize_after_web(
@@ -229,8 +299,12 @@ async def run_domain_agent(agent: str, task: str, ctx: Dict[str, Any]) -> Dict[s
     ctx_preview = {
         k: (len(v) if isinstance(v, dict) else str(v)[:80]) for k, v in ctx.items()
     }
-    step_results_brief = _build_step_results_brief(ctx.get("step_results") or {})
-    wave_shared_brief = _build_wave_shared_brief(ctx.get("_wave_shared_context") or {})
+    step_results_brief = _build_step_results_brief(
+        ctx.get("step_results") or {}, for_agent=agent
+    )
+    wave_shared_brief = _build_wave_shared_brief(
+        ctx.get("_wave_shared_context") or {}, for_agent=agent
+    )
     memory_block = ""
     run_ctx = run_context_get()
     db = run_ctx.get("db")

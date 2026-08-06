@@ -156,6 +156,73 @@ class ApiClient {
     return response.data
   }
 
+  // --- GrowthFlow / Sales (`/api/v1/sales`) ---
+  async listOpportunities() {
+    const response = await this.client.get('/sales/opportunities')
+    return response.data
+  }
+
+  async createOpportunity(data: unknown) {
+    const response = await this.client.post('/sales/opportunities', data)
+    return response.data
+  }
+
+  async updateOpportunityStage(id: string, stage: string) {
+    const response = await this.client.patch(`/sales/opportunities/${id}/stage`, { stage })
+    return response.data
+  }
+
+  async listDeals() {
+    const response = await this.client.get('/sales/deals')
+    return response.data
+  }
+
+  async getSalesMetrics() {
+    const response = await this.client.get('/sales/metrics')
+    return response.data
+  }
+
+  async getSalesPipeline() {
+    const response = await this.client.get('/sales/pipeline')
+    return response.data
+  }
+
+  async syncSalesToTwenty() {
+    const response = await this.client.post('/sales/sync-to-twenty')
+    return response.data
+  }
+
+  // --- MarketFlow / Marketing (`/api/v1/marketing`) ---
+  async listCampaigns() {
+    const response = await this.client.get('/marketing/campaigns')
+    return response.data
+  }
+
+  async createCampaign(data: unknown) {
+    const response = await this.client.post('/marketing/campaigns', data)
+    return response.data
+  }
+
+  async updateCampaignStatus(id: string, status: string) {
+    const response = await this.client.patch(`/marketing/campaigns/${id}/status`, { status })
+    return response.data
+  }
+
+  async getMarketingMetrics() {
+    const response = await this.client.get('/marketing/metrics')
+    return response.data
+  }
+
+  async listAudiences() {
+    const response = await this.client.get('/marketing/audiences')
+    return response.data
+  }
+
+  async listMarketingEmails() {
+    const response = await this.client.get('/marketing/emails')
+    return response.data
+  }
+
   // --- Workflows (`/api/v1/workflows`) ---
   async triggerWorkflow(workflowData: unknown) {
     const response = await this.client.post('/workflows/trigger', workflowData)
@@ -211,6 +278,79 @@ class ApiClient {
   async listAnalyticsBiReports(activeOnly = true) {
     const response = await this.client.get('/analytics/bi/reports', {
       params: { active_only: activeOnly },
+    })
+    return response.data
+  }
+
+  async createAnalyticsBiReport(data: unknown) {
+    const response = await this.client.post('/analytics/bi/reports', data)
+    return response.data
+  }
+
+  async getAnalyticsExportConnectors() {
+    const response = await this.client.get('/analytics/export/connectors')
+    return response.data
+  }
+
+  async getAnalyticsBuilderSchema() {
+    const response = await this.client.get('/analytics/bi/builder/schema')
+    return response.data
+  }
+
+  // --- Process Intelligence (`/api/v1/process-intelligence`) — powers the live analytics charts.
+  async getProcessIntelligenceOverview(windowDays = 30) {
+    const response = await this.client.get('/process-intelligence/overview', {
+      params: { window_days: windowDays },
+    })
+    return response.data
+  }
+
+  async getBenchmarkCompare(windowADays = 7, windowBDays = 30) {
+    const response = await this.client.get('/analytics/benchmark/compare', {
+      params: { window_a_days: windowADays, window_b_days: windowBDays },
+    })
+    return response.data
+  }
+
+  async getPendingInterruptsSummary(maxAgeHours = 168) {
+    const response = await this.client.get('/agents/interrupts/pending', {
+      params: { max_age_hours: maxAgeHours, limit: 100 },
+    })
+    return response.data
+  }
+
+  // --- Dashboard aggregations (the 5 charts that were placeholders).
+  async getAnalyticsRunsDaily(windowDays = 30) {
+    const response = await this.client.get('/analytics/runs/daily', {
+      params: { window_days: windowDays },
+    })
+    return response.data
+  }
+
+  async getAnalyticsAgentsPerf(windowDays = 30) {
+    const response = await this.client.get('/analytics/agents/perf', {
+      params: { window_days: windowDays },
+    })
+    return response.data
+  }
+
+  async getAnalyticsRiskDistribution(windowDays = 30) {
+    const response = await this.client.get('/analytics/risk/distribution', {
+      params: { window_days: windowDays },
+    })
+    return response.data
+  }
+
+  async getAnalyticsToolsUsage(windowDays = 30) {
+    const response = await this.client.get('/analytics/tools/usage', {
+      params: { window_days: windowDays },
+    })
+    return response.data
+  }
+
+  async getAnalyticsRunsRecent(limit = 8) {
+    const response = await this.client.get('/analytics/runs/recent', {
+      params: { limit },
     })
     return response.data
   }

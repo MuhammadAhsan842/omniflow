@@ -123,42 +123,6 @@ function AuditTimeline({ rows }: { rows: unknown[] }) {
   )
 }
 
-function buildEngineeringCards(notes: string) {
-  const clean = notes.trim()
-  if (!clean) return []
-  return clean
-    .split(/\n{2,}|(?=\n[-*]\s+)/)
-    .map((chunk) => chunk.replace(/^[-*]\s*/, '').trim())
-    // strip any raw API path that may be embedded in the note
-    .map((chunk) => chunk.replace(/\/api\/v1\/[^\s,;`)]+/g, '').trim())
-    .filter(Boolean)
-    .slice(0, 8)
-    .map((chunk, i) => {
-      const [head, ...rest] = chunk.split(/[:—-]\s+/)
-      return {
-        title: head?.replace(/^#+\s*/, '').trim() || `Capability ${i + 1}`,
-        description: rest.join(' — ').trim() || chunk,
-      }
-    })
-}
-
-function EngineeringMap({ notes, loading }: { notes: string; loading: boolean }) {
-  const cards = buildEngineeringCards(notes)
-  if (loading) return <p className="text-[12px] text-txt-muted">Loading roadmap…</p>
-  if (cards.length === 0) return <p className="text-[12px] text-txt-muted">No roadmap notes available.</p>
-  return (
-    <div className="engineering-card-grid">
-      {cards.map((card, i) => (
-        <article key={`${card.title}-${i}`} className="engineering-card">
-          <div className="engineering-card-kicker">Capability {String(i + 1).padStart(2, '0')}</div>
-          <h3>{card.title}</h3>
-          <p>{card.description}</p>
-        </article>
-      ))}
-    </div>
-  )
-}
-
 function stringifyValue(value: unknown) {
   if (value == null) return '—'
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value)
@@ -219,6 +183,40 @@ function OutputPreview({ title = 'Result', value }: { title?: string; value: unk
 }
 
 const DOMAIN_ICONS = ['01', '02', '03', '04', '05', '06', '07', '08']
+
+// The five real specialist agents the planner orchestrates on every run.
+const SPECIALIST_AGENTS = [
+  {
+    name: 'InsightAgent',
+    domain: 'Planning & briefs',
+    color: '#8b5cf6',
+    desc: 'Decomposes the goal into a dependency-aware task graph, frames context, and writes the final executive brief with prioritized actions.',
+  },
+  {
+    name: 'GrowthAgent',
+    domain: 'Records & routing',
+    color: '#22c55e',
+    desc: 'Pulls records from connected systems, scores each one for urgency and risk, and routes the next action.',
+  },
+  {
+    name: 'FinanceAgent',
+    domain: 'Spend & approvals',
+    color: '#f59e0b',
+    desc: 'Checks spend and value against policy thresholds, and routes anything over the line to human sign-off.',
+  },
+  {
+    name: 'TalentAgent',
+    domain: 'People & capacity',
+    color: '#3b82f6',
+    desc: 'Recommends the right owner for each item based on role, profile, and available capacity.',
+  },
+  {
+    name: 'MarketAgent',
+    domain: 'Outreach & signals',
+    color: '#ec4899',
+    desc: 'Plans outreach, drafts messaging, and tracks engagement signals across channels.',
+  },
+]
 
 type AgentsTab = 'overview' | 'console' | 'hitl' | 'async'
 
@@ -370,8 +368,8 @@ export default function AgentsPage() {
             return (
               <div className="stats-row grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-[12px] mb-[20px]">
                 <StatCard
-                  label="Active agents"
-                  value={roadmapCards.length === 0 ? '—' : String(roadmapCards.length)}
+                  label="Specialist agents"
+                  value={String(SPECIALIST_AGENTS.length)}
                   color="blue"
                 />
                 <StatCard
@@ -390,8 +388,8 @@ export default function AgentsPage() {
                   color={healthy ? 'emerald' : 'rose'}
                 />
                 <StatCard
-                  label="Capabilities live"
-                  value={totalCaps === 0 ? '—' : `${implemented}/${totalCaps}`}
+                  label="Platform capabilities"
+                  value={totalCaps === 0 ? '—' : String(totalCaps)}
                   color="teal"
                 />
               </div>
@@ -400,58 +398,26 @@ export default function AgentsPage() {
 
           <div className="section-header">Specialist agents</div>
           <div className="agents-grid mb-6">
-            {roadmapCards.length === 0 ? (
-              <div className="col-span-full border border-line rounded-[var(--radius-lg)] bg-bg-surface">
-                <EmptyState
-                  title={loading ? 'Loading agents…' : 'No agents available yet'}
-                  description={
-                    loading
-                      ? undefined
-                      : 'Sign in and try again. If this persists, contact your administrator.'
-                  }
-                />
-              </div>
-            ) : (
-              roadmapCards.map((a) => (
-                <div key={`${a.name}-${a.idx}`} className="agent-card ac-insight">
-                  <div className="agent-header">
-                    <div className="agent-icon-wrap" style={{ background: `${a.color}14`, color: a.color }}>
-                      {a.icon}
-                    </div>
-                    <div className={a.processing ? 'status-badge partial' : 'status-badge live'}>
-                      {a.processing ? 'In rollout' : 'Live'}
-                    </div>
+            {SPECIALIST_AGENTS.map((a, i) => (
+              <div key={a.name} className="agent-card ac-insight">
+                <div className="agent-header">
+                  <div className="agent-icon-wrap" style={{ background: `${a.color}14`, color: a.color }}>
+                    {String(i + 1).padStart(2, '0')}
                   </div>
-                  <div className="agent-name">{a.name}</div>
-                  <div className="agent-desc">{a.desc}</div>
-                  <div className="prog-wrap pl-0 mt-2">
-                    <div className="prog-label-row">
-                      <span className="prog-label">Capabilities</span>
-                      <span className="prog-val">{a.st.pctImplemented}%</span>
-                    </div>
-                    <div className="progress-track">
-                      <div className="progress-fill" style={{ width: `${a.st.pctImplemented}%`, background: a.color }} />
-                    </div>
-                  </div>
-                  <div className="agent-metrics">
-                    <div>
-                      <div className="ag-metric-label">Live</div>
-                      <div className="ag-metric-val" style={{ color: a.color }}>
-                        {a.st.implemented}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="ag-metric-label">Partial</div>
-                      <div className="ag-metric-val text-amber-400">{a.st.partial}</div>
-                    </div>
-                    <div>
-                      <div className="ag-metric-label">Planned</div>
-                      <div className="ag-metric-val">{a.st.planned}</div>
-                    </div>
+                  <div className="status-badge live">Live</div>
+                </div>
+                <div className="agent-name">{a.name}</div>
+                <div className="agent-desc">{a.desc}</div>
+                <div className="prog-wrap pl-0 mt-2">
+                  <div className="prog-label-row">
+                    <span className="prog-label">Domain</span>
+                    <span className="prog-val" style={{ color: a.color }}>
+                      {a.domain}
+                    </span>
                   </div>
                 </div>
-              ))
-            )}
+              </div>
+            ))}
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-[14px] mb-4">
@@ -624,21 +590,6 @@ export default function AgentsPage() {
 
           <Card title="Recent activity" subtitle="Decisions, reasoning, and events from your agents." noPadding className="mb-4">
             <AuditTimeline rows={audit} />
-          </Card>
-
-          <Card
-            title="Capabilities & roadmap"
-            subtitle="What each agent can do today, and what's coming next."
-            className="mt-4"
-          >
-            <EngineeringMap
-              loading={loading}
-              notes={
-                roadmap && typeof roadmap === 'object' && roadmap !== null && 'engineering_notes' in roadmap
-                  ? String((roadmap as { engineering_notes?: string }).engineering_notes || '')
-                  : ''
-              }
-            />
           </Card>
         </>
       )}

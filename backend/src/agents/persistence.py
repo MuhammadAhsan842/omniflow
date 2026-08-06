@@ -145,16 +145,23 @@ async def record_outcome(
     correct: bool,
     metadata: Optional[Dict[str, Any]] = None,
 ) -> None:
-    session.add(
-        AgentOutcome(
-            tenant_id=tenant_id,
-            correlation_id=correlation_id,
-            agent=agent,
-            correct=correct,
-            meta=metadata or {},
+    # Own session — an independent audit transaction. Parallel agent steps
+    # share one run session; writing audit rows through it corrupts its flush
+    # state (intermittent "add() during flush" → 500). A separate short
+    # transaction is also correct: audit must survive a run-level rollback.
+    from src.db.session import async_session
+
+    async with async_session() as s:
+        s.add(
+            AgentOutcome(
+                tenant_id=tenant_id,
+                correlation_id=correlation_id,
+                agent=agent,
+                correct=correct,
+                meta=metadata or {},
+            )
         )
-    )
-    await session.commit()
+        await s.commit()
 
 
 async def log_tool_call(
@@ -169,18 +176,24 @@ async def log_tool_call(
     correlation_id: Optional[str] = None,
 ) -> None:
     fp = hashlib.sha256(args_preview.encode("utf-8", errors="replace")).hexdigest()[:16]
-    session.add(
-        AgentToolCallAudit(
-            tenant_id=tenant_id,
-            correlation_id=correlation_id,
-            agent=agent,
-            tool_name=tool_name,
-            ok=ok,
-            duration_ms=duration_ms,
-            args_fingerprint=fp,
+    # Own session — parallel agent steps call this concurrently during a wave;
+    # writing through the shared run session interleaves with its flush and
+    # corrupts the transaction (root cause of the intermittent run 500s).
+    from src.db.session import async_session
+
+    async with async_session() as s:
+        s.add(
+            AgentToolCallAudit(
+                tenant_id=tenant_id,
+                correlation_id=correlation_id,
+                agent=agent,
+                tool_name=tool_name,
+                ok=ok,
+                duration_ms=duration_ms,
+                args_fingerprint=fp,
+            )
         )
-    )
-    await session.commit()
+        await s.commit()
 
 
 async def window_success_fail(
@@ -466,19 +479,86 @@ async def get_human_interrupt(
 
 
 async def list_pending_human_interrupts(
-    session: AsyncSession, *, tenant_id: str, limit: int = 50
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    limit: int = 50,
+    max_age_hours: Optional[int] = 168,
 ) -> List[HumanInterrupt]:
+    """List pending HITL gates.
+
+    `max_age_hours` (default 7 days) filters out abandoned interrupts whose
+    parent run was never resumed — they accumulate forever in long-lived
+    tenants and pollute the Decision Inbox. Pass `None` to disable the cap.
+    """
+    conds = [
+        HumanInterrupt.tenant_id == tenant_id,
+        HumanInterrupt.status == "pending",
+    ]
+    if max_age_hours is not None and max_age_hours > 0:
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=int(max_age_hours))
+        conds.append(HumanInterrupt.created_at >= cutoff)
     stmt = (
         select(HumanInterrupt)
-        .where(
-            HumanInterrupt.tenant_id == tenant_id,
-            HumanInterrupt.status == "pending",
-        )
+        .where(*conds)
         .order_by(HumanInterrupt.created_at.desc())
         .limit(limit)
     )
     res = await session.execute(stmt)
     return list(res.scalars().all())
+
+
+async def count_pending_human_interrupts(
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    max_age_hours: Optional[int] = 168,
+) -> Dict[str, int]:
+    """Counts split by fresh vs stale so the Decision Inbox can show truth."""
+    base = [
+        HumanInterrupt.tenant_id == tenant_id,
+        HumanInterrupt.status == "pending",
+    ]
+    total_stmt = select(func.count()).select_from(HumanInterrupt).where(*base)
+    total = (await session.execute(total_stmt)).scalar_one() or 0
+    fresh = total
+    if max_age_hours is not None and max_age_hours > 0:
+        cutoff = datetime.now(timezone.utc) - timedelta(hours=int(max_age_hours))
+        fresh_stmt = (
+            select(func.count())
+            .select_from(HumanInterrupt)
+            .where(*base, HumanInterrupt.created_at >= cutoff)
+        )
+        fresh = (await session.execute(fresh_stmt)).scalar_one() or 0
+    return {"total_pending": int(total), "fresh_pending": int(fresh), "stale_pending": int(total - fresh)}
+
+
+async def mark_stale_human_interrupts(
+    session: AsyncSession,
+    *,
+    tenant_id: str,
+    older_than_hours: int = 168,
+    resolution_note: Optional[str] = "auto-stale: parent run abandoned",
+) -> int:
+    """Bulk-mark abandoned `pending` interrupts as `stale`. Returns rows updated."""
+    if older_than_hours <= 0:
+        return 0
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=int(older_than_hours))
+    stmt = select(HumanInterrupt).where(
+        HumanInterrupt.tenant_id == tenant_id,
+        HumanInterrupt.status == "pending",
+        HumanInterrupt.created_at < cutoff,
+    )
+    rows = list((await session.execute(stmt)).scalars().all())
+    if not rows:
+        return 0
+    now = datetime.now(timezone.utc)
+    for r in rows:
+        r.status = "stale"
+        r.resolution_note = resolution_note
+        r.resolved_at = now
+    await session.commit()
+    return len(rows)
 
 
 async def resolve_human_interrupt(

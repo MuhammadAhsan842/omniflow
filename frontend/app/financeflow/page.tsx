@@ -5,6 +5,7 @@ import { AppLayout } from '@/components/Layout'
 import { StatCard, Card, Badge, Button, EmptyState } from '@/components/UIComponents'
 import { apiClient } from '@/services/apiClient'
 import { formatCurrencyUsd, formatThousands } from '@/lib/format'
+import { AnalyticsDashboard } from '@/components/analytics/AnalyticsDashboard'
 
 type InvoiceRow = {
   id: string
@@ -42,6 +43,7 @@ export default function FinanceFlowPage() {
   const [invoices, setInvoices] = useState<InvoiceRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<'overview' | 'analytics'>('overview')
 
   useEffect(() => {
     let mounted = true
@@ -88,6 +90,31 @@ export default function FinanceFlowPage() {
         </div>
       </div>
 
+      <div className="tabs">
+        <button
+          type="button"
+          className={tab === 'overview' ? 'tab-btn active' : 'tab-btn'}
+          onClick={() => setTab('overview')}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          className={tab === 'analytics' ? 'tab-btn active' : 'tab-btn'}
+          onClick={() => setTab('analytics')}
+        >
+          Analytics
+        </button>
+      </div>
+
+      {tab === 'analytics' && (
+        <div className="light bg-surface-0 text-fg-primary rounded-[var(--radius-lg)] overflow-hidden border border-line">
+          <AnalyticsDashboard />
+        </div>
+      )}
+
+      {tab === 'overview' && (
+        <>
       {error ? <p className="text-[12px] text-red-400 mb-4">{error}</p> : null}
 
       {overdue > 0 && (
@@ -184,6 +211,8 @@ export default function FinanceFlowPage() {
           )}
         </div>
       </Card>
+        </>
+      )}
     </AppLayout>
   )
 }

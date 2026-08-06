@@ -3,42 +3,210 @@
  */
 @import "tailwindcss";
 @import "../styles/tokens.css";
+@import "../styles/design-tokens.css";
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
+/* ====== Tailwind v4 theme bindings for Design System v1.0 ======
+ * Maps semantic tokens into Tailwind's utility namespaces. Use
+ * `@theme inline` so the generated utilities reference the CSS
+ * variables at runtime (theme switching) rather than being inlined.
+ * Component utilities like `bg-primary`, `text-fg-primary`,
+ * `text-risk-high`, `h-button`, `transition-fast`, etc. resolve here.
+ * Legacy utilities from tailwind.config.ts (e.g. `bg-bg-base`,
+ * `text-txt-primary`) continue to work unchanged.
+ */
+@theme inline {
+  /* Colors — surfaces */
+  --color-surface-0: hsl(var(--surface-0));
+  --color-surface-1: hsl(var(--surface-1));
+  --color-surface-2: hsl(var(--surface-2));
+  --color-surface-3: hsl(var(--surface-3));
+  --color-surface-inverse: hsl(var(--surface-inverse));
 
-html { font-size: 13px; scroll-behavior: smooth; }
+  /* Colors — text (channels in --fg-*, see design-tokens.css) */
+  --color-fg-primary: hsl(var(--fg-primary));
+  --color-fg-secondary: hsl(var(--fg-secondary));
+  --color-fg-tertiary: hsl(var(--fg-tertiary));
+  --color-fg-disabled: hsl(var(--fg-disabled));
+  --color-fg-inverse: hsl(var(--fg-inverse));
 
-body {
-  font-family: var(--font-sans);
-  background: var(--bg-base);
-  color: var(--text-primary);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* Colors — borders (channels in --bd-*, see design-tokens.css) */
+  --color-border-subtle: hsl(var(--bd-subtle));
+  --color-border-default: hsl(var(--bd-default));
+  --color-border-strong: hsl(var(--bd-strong));
+  --color-border-focus: hsl(var(--bd-focus));
+
+  /* Colors — brand & intent */
+  --color-brand: hsl(var(--brand));
+  --color-brand-hover: hsl(var(--brand-hover));
+  --color-brand-muted: hsl(var(--brand-muted));
+  --color-brand-foreground: hsl(var(--brand-foreground));
+
+  --color-primary: hsl(var(--primary));
+  --color-primary-foreground: hsl(var(--primary-foreground));
+
+  --color-accent-ds: hsl(var(--accent));
+  --color-accent-ds-foreground: hsl(var(--accent-foreground));
+
+  --color-destructive: hsl(var(--destructive));
+  --color-destructive-foreground: hsl(var(--destructive-foreground));
+  --color-destructive-muted: hsl(var(--destructive-muted));
+
+  /* Colors — status (run / step) */
+  --color-status-success: hsl(var(--status-success));
+  --color-status-success-muted: hsl(var(--status-success-muted));
+  --color-status-pending: hsl(var(--status-pending));
+  --color-status-pending-muted: hsl(var(--status-pending-muted));
+  --color-status-needs-review: hsl(var(--status-needs-review));
+  --color-status-needs-review-muted: hsl(var(--status-needs-review-muted));
+  --color-status-error: hsl(var(--status-error));
+  --color-status-error-muted: hsl(var(--status-error-muted));
+  --color-status-stub: hsl(var(--status-stub));
+  --color-status-stub-muted: hsl(var(--status-stub-muted));
+
+  /* Colors — risk */
+  --color-risk-low: hsl(var(--risk-low));
+  --color-risk-low-muted: hsl(var(--risk-low-muted));
+  --color-risk-med: hsl(var(--risk-med));
+  --color-risk-med-muted: hsl(var(--risk-med-muted));
+  --color-risk-high: hsl(var(--risk-high));
+  --color-risk-high-muted: hsl(var(--risk-high-muted));
+
+  /* Colors — trace */
+  --color-trace-ok: hsl(var(--trace-ok));
+  --color-trace-fail: hsl(var(--trace-fail));
+  --color-trace-stub: hsl(var(--trace-stub));
+  --color-trace-skipped: hsl(var(--trace-skipped));
+
+  /* Colors — viz */
+  --color-viz-1: hsl(var(--viz-1));
+  --color-viz-2: hsl(var(--viz-2));
+  --color-viz-3: hsl(var(--viz-3));
+  --color-viz-4: hsl(var(--viz-4));
+  --color-viz-5: hsl(var(--viz-5));
+  --color-viz-6: hsl(var(--viz-6));
+  --color-viz-7: hsl(var(--viz-7));
+  --color-viz-8: hsl(var(--viz-8));
+
+  /* Type — families */
+  --font-display: var(--font-display-ds);
+
+  /* Type — size scale (ds- prefix to avoid clobbering legacy sm/base/lg) */
+  --text-ds-xs: var(--ds-text-xs);
+  --text-ds-xs--line-height: var(--ds-leading-xs);
+  --text-ds-sm: var(--ds-text-sm);
+  --text-ds-sm--line-height: var(--ds-leading-sm);
+  --text-ds-base: var(--ds-text-base);
+  --text-ds-base--line-height: var(--ds-leading-base);
+  --text-ds-md: var(--ds-text-md);
+  --text-ds-md--line-height: var(--ds-leading-md);
+  --text-ds-lg: var(--ds-text-lg);
+  --text-ds-lg--line-height: var(--ds-leading-lg);
+  --text-ds-xl: var(--ds-text-xl);
+  --text-ds-xl--line-height: var(--ds-leading-xl);
+  --text-ds-2xl: var(--ds-text-2xl);
+  --text-ds-2xl--line-height: var(--ds-leading-2xl);
+  --text-ds-3xl: var(--ds-text-3xl);
+  --text-ds-3xl--line-height: var(--ds-leading-3xl);
+  --text-ds-4xl: var(--ds-text-4xl);
+  --text-ds-4xl--line-height: var(--ds-leading-4xl);
+
+  /* Tracking */
+  --tracking-ds-tight: var(--tracking-tight);
+  --tracking-ds-normal: var(--tracking-normal);
+  --tracking-ds-wide: var(--tracking-wide);
+  --tracking-ds-mono: var(--tracking-mono);
+
+  /* Radii (v1.0 from --ds-radius-*; legacy --radius-sm/md/lg in
+   * tokens.css still resolves for shipped pages and existing utilities) */
+  --radius-ds-sm: var(--ds-radius-sm);
+  --radius-ds-md: var(--ds-radius-md);
+  --radius-ds-lg: var(--ds-radius-lg);
+  --radius-pill: var(--ds-radius-pill);
+
+  /* Shadows / elevation */
+  --shadow-elev-1: var(--elev-1);
+  --shadow-elev-2: var(--elev-2);
+  --shadow-elev-3: var(--elev-3);
+  --shadow-elev-popover: var(--elev-popover);
+
+  /* Motion durations / easings */
+  --duration-ds-instant: var(--motion-instant);
+  --duration-ds-fast: var(--motion-fast);
+  --duration-ds-base: var(--motion-base);
+  --duration-ds-slow: var(--motion-slow);
+
+  --ease-ds-out: var(--ease-ds-out);
+  --ease-ds-in: var(--ease-ds-in);
+  --ease-ds-in-out: var(--ease-ds-in-out);
+  --ease-ds-spring: var(--ease-ds-spring);
+
+  /* Density-aware sizing (resolve via --button-h etc., so opt-in
+   * data-density="comfortable" reskins the subtree automatically.) */
+  --height-button: var(--button-h);
+  --height-button-sm: var(--button-h-sm);
+  --height-button-lg: var(--button-h-lg);
+  --height-input: var(--input-h);
+  --height-row: var(--row-h);
+  --height-row-table: var(--row-h-table);
+  --width-button: var(--button-h);
+  --width-button-sm: var(--button-h-sm);
+  --width-button-lg: var(--button-h-lg);
+
+  /* Z-index */
+  --z-index-dropdown: var(--z-dropdown);
+  --z-index-sticky: var(--z-sticky);
+  --z-index-fixed: var(--z-fixed);
+  --z-index-overlay: var(--z-overlay);
+  --z-index-modal: var(--z-modal);
+  --z-index-popover: var(--z-popover);
+  --z-index-toast: var(--z-toast);
+  --z-index-tooltip: var(--z-tooltip);
 }
 
-::-webkit-scrollbar { width: 4px; height: 4px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 99px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.4); }
+/* Base reset — wrapped in @layer base so Tailwind v4 utilities
+ * (which live in the `utilities` layer) correctly win over it.
+ * Unlayered CSS beats every layered utility regardless of
+ * specificity, so an unlayered universal padding reset would
+ * silently kill spacing utilities, and a bare `button` background
+ * reset would kill background utilities on buttons. Layering keeps
+ * the reset effective over UA defaults while letting utilities win. */
+@layer base {
+  * { margin: 0; padding: 0; box-sizing: border-box; }
 
-::selection { background: rgba(99, 102, 241, 0.3); color: var(--text-primary); }
+  html { font-size: 13px; scroll-behavior: smooth; }
 
-a { color: inherit; text-decoration: none; }
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg-base);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
 
-code { font-family: var(--font-mono); font-size: 0.9em; }
-.mono { font-family: var(--font-mono); }
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 99px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(99, 102, 241, 0.4); }
 
-input, textarea, select { font-family: inherit; font-size: inherit; color: inherit; }
+  ::selection { background: rgba(99, 102, 241, 0.3); color: var(--text-primary); }
 
-button {
-  border: none; background: none; cursor: pointer;
-  font-family: inherit;
-  transition: all 200ms var(--ease-standard);
+  a { color: inherit; text-decoration: none; }
+
+  code { font-family: var(--font-mono); font-size: 0.9em; }
+  .mono { font-family: var(--font-mono); }
+
+  input, textarea, select { font-family: inherit; font-size: inherit; color: inherit; }
+
+  button {
+    border: none; background: none; cursor: pointer;
+    font-family: inherit;
+    transition: all 200ms var(--ease-standard);
+  }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  input[type='number'] { -moz-appearance: textfield; }
 }
-
-input[type='number']::-webkit-inner-spin-button,
-input[type='number']::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-input[type='number'] { -moz-appearance: textfield; }
 
 /* ====== Animations ====== */
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import logging
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from datetime import datetime, timezone
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from src.agents.crm.registry import attachment_block_for_master_agent
 from src.agents.domain_runners import run_domain_agent
@@ -19,6 +21,45 @@ from src.config import settings
 logger = logging.getLogger(__name__)
 
 _DELEGATABLE = frozenset({"talent", "finance", "growth", "market", "insight"})
+
+
+# --- Live run event bus (for SSE streaming) ----------------------------------
+#
+# When an SSE caller installs an emitter into this ContextVar, the orchestrator
+# pushes structured events (run.started, step.started, step.completed, etc.) to
+# the queue as the DAG executes. asyncio.create_task inherits the context, so
+# events from inner steps reach the SSE generator without threading callbacks
+# through every signature.
+EventEmitter = Callable[[Dict[str, Any]], Awaitable[None]]
+_run_event_emitter: contextvars.ContextVar[Optional[EventEmitter]] = contextvars.ContextVar(
+    "omniflow_run_event_emitter", default=None
+)
+
+
+def set_run_event_emitter(emitter: Optional[EventEmitter]) -> contextvars.Token:
+    """Install an emitter for the current asyncio context. Returns a token for reset."""
+    return _run_event_emitter.set(emitter)
+
+
+def reset_run_event_emitter(token: contextvars.Token) -> None:
+    _run_event_emitter.reset(token)
+
+
+async def _emit(event_type: str, **fields: Any) -> None:
+    """Best-effort emit; never raises into the orchestrator path."""
+    emitter = _run_event_emitter.get()
+    if emitter is None:
+        return
+    try:
+        await emitter(
+            {
+                "event": event_type,
+                "ts": datetime.now(timezone.utc).isoformat(),
+                **fields,
+            }
+        )
+    except Exception as e:
+        logger.debug("event emitter failed: %s", e)
 
 
 def _safe_float(v: Any, default: float = 0.0) -> float:
@@ -51,16 +92,20 @@ def _build_wave_shared_context(
     exclude_step_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Compact peer-wave context passed back to domain agents on replay.
-    Keeps payload small while preserving CRM evidence + key metrics.
+    Peer-wave context passed back to domain agents on replay.
+
+    Carries the actual CRM rows a peer fetched (capped) — not just a count —
+    so a scoring/flagging step can act on the records instead of guessing.
     """
     peers: Dict[str, Any] = {}
     crm_rows_total = 0
+    crm_rows_all: List[Dict[str, Any]] = []
     for sid, r in wave_results.items():
         if exclude_step_id and sid == exclude_step_id:
             continue
         crm_rows = r.get("crm_results") if isinstance(r.get("crm_results"), list) else []
         crm_rows_total += len(crm_rows)
+        crm_rows_all.extend(crm_rows)
         peers[sid] = {
             "agent": r.get("agent"),
             "status": r.get("status"),
@@ -73,6 +118,8 @@ def _build_wave_shared_context(
     return {
         "peer_count": len(peers),
         "crm_rows_total": crm_rows_total,
+        # Actual records (capped) so peers can score / flag them directly.
+        "crm_results": crm_rows_all[:60],
         "peers": peers,
     }
 
@@ -252,6 +299,75 @@ async def build_plan_dag(
     return plan, last_structured_used_offline_stub()
 
 
+_CHECKER_PROMPT_PREFIX = (
+    "CHECKER ROLE — you are reviewing prior step outputs already present in your context. "
+    "DO NOT re-produce the deliverable. Your job is to surface disagreements and gaps. Output ONLY:\n"
+    "  1. Verdict: AGREE | DISAGREE | PARTIAL\n"
+    "  2. Specific discrepancies (one short line each; empty list if none)\n"
+    "  3. Missing items (one short line each; empty list if none)\n"
+    "  4. Confidence: HIGH | MED | LOW with a one-sentence reason\n"
+    "Keep total output under ~120 words. No restating prior work.\n"
+)
+
+_SYNTHESIZER_PROMPT_PREFIX = (
+    "SYNTHESIZER ROLE — multiple prior steps have produced detailed outputs already in your context. "
+    "DO NOT re-derive scorecards, tables, or per-item data that prior steps emitted. "
+    "Your output is a short executive synthesis ONLY:\n"
+    "  1. Top 3 priorities (one line each)\n"
+    "  2. Top 3 concrete next actions (with owner / timeline if implied)\n"
+    "  3. One-line overall verdict\n"
+    "Keep total output under ~180 words. No restating prior data.\n"
+)
+
+
+def _is_synthesizer_executor(
+    step: PlanStep, plan: Optional["PlanDAG"]
+) -> bool:
+    """An executor that depends on a checker step → treat as synthesizer.
+
+    These are the s4-style "now write the executive summary" steps; without
+    this hint the LLM tends to re-emit the full prior scorecard.
+    """
+    if plan is None or not step.depends_on:
+        return False
+    smap = {s.id: s for s in plan.steps}
+    for dep_id in step.depends_on:
+        dep = smap.get(dep_id)
+        if dep is not None and dep.tool == "checker":
+            return True
+    return False
+
+
+def _summarize_plan_for_planner_step(plan: Optional["PlanDAG"]) -> str:
+    """Build a real, human-meaningful summary of the DAG the planner produced.
+
+    Replaces the previous hardcoded `"Plan step s1 ready"` no-op output with
+    actual structural information about the plan that just got built.
+    """
+    if plan is None or not plan.steps:
+        return "Plan DAG unavailable at planner step (replan or empty plan)."
+    steps = plan.steps
+    n = len(steps)
+    agents_seq = [f"{s.agent}.{s.tool}" for s in steps]
+    agents_distinct = sorted({s.agent for s in steps})
+    tools_distinct = sorted({s.tool for s in steps})
+    hitl_steps = [s.id for s in steps if s.tool == "interrupt"]
+    # Wave depth via depends_on (simple topological levels)
+    level: Dict[str, int] = {}
+    smap = {s.id: s for s in steps}
+    for s in steps:
+        deps = [d for d in (s.depends_on or []) if d in smap]
+        level[s.id] = 0 if not deps else 1 + max(level.get(d, 0) for d in deps)
+    max_wave = max(level.values()) + 1 if level else 1
+    return (
+        f"Planned {n} steps across {len(agents_distinct)} agent role(s) "
+        f"({', '.join(agents_distinct)}) using tools: {', '.join(tools_distinct)}. "
+        f"Topological depth: {max_wave} wave(s). "
+        f"Flow: {' → '.join(agents_seq)}. "
+        f"HITL gate(s): {hitl_steps if hitl_steps else 'none'}."
+    )
+
+
 async def execute_plan_step(
     step: PlanStep,
     goal: str,
@@ -260,65 +376,159 @@ async def execute_plan_step(
     correlation_id: str,
     thread_id: str,
     tx_stage: Callable[[str, str, Dict[str, Any]], Dict[str, Any]],
+    plan: Optional["PlanDAG"] = None,
 ) -> Dict[str, Any]:
+    """Execute a single plan step, wrapping the dispatcher with live SSE events.
+
+    The actual branch logic lives in `_execute_step_branches`; this wrapper
+    handles only the event-bus emission so the SSE endpoint can stream
+    `step.started` / `step.completed` / `step.failed` as the DAG runs.
+    """
+    started_at = datetime.now(timezone.utc)
+    await _emit(
+        "step.started",
+        step_id=step.id,
+        agent=step.agent,
+        tool=step.tool,
+        description=(step.description or "")[:300],
+        depends_on=list(step.depends_on or []),
+        thread_id=thread_id,
+        correlation_id=correlation_id,
+    )
+    try:
+        result = await _execute_step_branches(
+            step,
+            goal,
+            step_results,
+            correlation_id=correlation_id,
+            thread_id=thread_id,
+            tx_stage=tx_stage,
+            plan=plan,
+        )
+    except Exception as e:
+        await _emit(
+            "step.failed",
+            step_id=step.id,
+            agent=step.agent,
+            tool=step.tool,
+            error=str(e)[:240],
+            thread_id=thread_id,
+            duration_ms=int((datetime.now(timezone.utc) - started_at).total_seconds() * 1000),
+        )
+        raise
+    duration_ms = int((datetime.now(timezone.utc) - started_at).total_seconds() * 1000)
+    await _emit(
+        "step.completed",
+        step_id=step.id,
+        agent=result.get("agent") or step.agent,
+        tool=step.tool,
+        status=result.get("status"),
+        output_preview=str(result.get("output") or "")[:400],
+        risk=result.get("risk"),
+        role_hint=(result.get("planner_meta") or {}).get("role_hint")
+        if isinstance(result.get("planner_meta"), dict)
+        else None,
+        thread_id=thread_id,
+        duration_ms=duration_ms,
+    )
+    return result
+
+
+async def _execute_step_branches(
+    step: PlanStep,
+    goal: str,
+    step_results: Dict[str, Dict[str, Any]],
+    *,
+    correlation_id: str,
+    thread_id: str,
+    tx_stage: Callable[[str, str, Dict[str, Any]], Dict[str, Any]],
+    plan: Optional["PlanDAG"] = None,
+) -> Dict[str, Any]:
+    """Pure dispatch — branch on step.tool and return the step result dict."""
+    # The replay path (run_plan_dag_continue) passes a merged dict that also
+    # carries `_wave_shared_context`. Lift it to the top level of ctx so
+    # run_domain_agent finds it where it looks (ctx["_wave_shared_context"]),
+    # and keep step_results clean (step-id keys only).
+    wave_shared_context = None
+    if isinstance(step_results, dict) and "_wave_shared_context" in step_results:
+        step_results = dict(step_results)
+        wave_shared_context = step_results.pop("_wave_shared_context", None)
     ctx = {"step_results": step_results, "correlation_id": correlation_id, "thread_id": thread_id}
+    if wave_shared_context is not None:
+        ctx["_wave_shared_context"] = wave_shared_context
 
     if step.tool == "planner":
+        plan_summary = _summarize_plan_for_planner_step(plan)
+        n_steps = len(plan.steps) if plan is not None else 0
         return {
             "step_id": step.id,
             "agent": step.agent,
             "task": goal,
-            "thought": "[planner] acknowledged",
-            "output": f"Plan step {step.id} ready",
+            "thought": "[planner] DAG emitted by LLM; summarising structure for the trace",
+            "output": plan_summary,
             "status": "success",
             "risk": 0.01,
-            "actions": [],
-            "metrics": {},
-            "tool_trace": [],
+            "actions": ["dag_emitted"],
+            "metrics": {"planned_steps": float(n_steps)},
+            "tool_trace": ["planner:dag_emitted"],
         }
 
     if step.tool == "executor":
         eff_agent = step.agent if step.agent in _DELEGATABLE else "insight"
         secondaries = [a for a in (step.secondary_agents or []) if a in _DELEGATABLE and a != eff_agent]
-        task_primary = f"{step.description}\n\nOverall goal:\n{goal}"
+        synth = _is_synthesizer_executor(step, plan)
+        role_prefix = _SYNTHESIZER_PROMPT_PREFIX if synth else ""
+        task_primary = f"{role_prefix}{step.description}\n\nOverall goal:\n{goal}"
         if not secondaries:
             res = await run_domain_agent(eff_agent, task_primary, ctx)
             res["step_id"] = step.id
+            if synth:
+                res.setdefault("planner_meta", {})["role_hint"] = "synthesizer"
             return res
         parts = await asyncio.gather(
             run_domain_agent(eff_agent, task_primary, ctx),
             *[
                 run_domain_agent(
                     sa,
-                    f"[Parallel specialist — same plan step] {step.description}\n\nOverall goal:\n{goal}",
+                    f"{role_prefix}[Parallel specialist — same plan step] {step.description}\n\nOverall goal:\n{goal}",
                     ctx,
                 )
                 for sa in secondaries
             ],
         )
         merged = merge_parallel_domain_results(step.id, eff_agent, secondaries, list(parts))
+        if synth:
+            merged.setdefault("planner_meta", {})["role_hint"] = "synthesizer"
         return merged
 
     if step.tool == "checker":
         eff_agent = step.agent if step.agent in _DELEGATABLE else "insight"
         secondaries = [a for a in (step.secondary_agents or []) if a in _DELEGATABLE and a != eff_agent]
-        chk = f"Parallel integrity / qualification check for: {goal}"
+        chk = (
+            f"{_CHECKER_PROMPT_PREFIX}"
+            f"Step description being checked: {step.description}\n"
+            f"Overall goal: {goal}"
+        )
         if not secondaries:
             res = await run_domain_agent(eff_agent, chk, ctx)
             res["step_id"] = step.id
+            res.setdefault("planner_meta", {})["role_hint"] = "checker"
             return res
         parts = await asyncio.gather(
             run_domain_agent(eff_agent, chk, ctx),
             *[
                 run_domain_agent(
                     sa,
-                    f"[Parallel check — same plan step] {step.description}\n\n{chk}",
+                    f"{_CHECKER_PROMPT_PREFIX}[Parallel check — same plan step] "
+                    f"Step description being checked: {step.description}\n"
+                    f"Overall goal: {goal}",
                     ctx,
                 )
                 for sa in secondaries
             ],
         )
         merged = merge_parallel_domain_results(step.id, eff_agent, secondaries, list(parts))
+        merged.setdefault("planner_meta", {})["role_hint"] = "checker"
         return merged
 
     if step.tool == "critic":
@@ -331,22 +541,59 @@ async def execute_plan_step(
         return res
 
     if step.tool == "staging":
+        step_ids = list(step_results.keys())
+        # Aggregate concrete change signals (CRM rows, monetary exposure, outbound channels)
+        # so the staging output line conveys *what* is being staged, not just an opaque UUID.
+        crm_rows = 0
+        monetary_max = 0.0
+        outbound_channels: set[str] = set()
+        for r in step_results.values():
+            if not isinstance(r, dict):
+                continue
+            crm = r.get("crm_results")
+            if isinstance(crm, list):
+                crm_rows += len(crm)
+            m = r.get("monetary_exposure_usd")
+            try:
+                if m is not None and float(m) > monetary_max:
+                    monetary_max = float(m)
+            except Exception:
+                pass
+            ch = r.get("proposed_outbound_channels") or []
+            if isinstance(ch, list):
+                outbound_channels.update(str(c) for c in ch if c)
         payload = {
-            "steps": list(step_results.keys()),
+            "steps": step_ids,
             "summary": {k: v.get("output", "")[:400] for k, v in step_results.items()},
+            "crm_rows_touched": crm_rows,
+            "monetary_exposure_max_usd": monetary_max,
+            "proposed_outbound_channels": sorted(outbound_channels),
         }
         patch = tx_stage(step.agent or "insight", "staging", payload)
+        patch_short = (patch.get("patch_id") or "")[:8]
+        # Build a human-meaningful output line so the trace says what was staged.
+        bits = [f"Staged patch {patch_short}: {len(step_ids)} step(s) [{', '.join(step_ids)}]"]
+        if crm_rows:
+            bits.append(f"{crm_rows} CRM row(s)")
+        if monetary_max > 0:
+            bits.append(f"max monetary exposure ${monetary_max:,.0f}")
+        if outbound_channels:
+            bits.append(f"outbound: {', '.join(sorted(outbound_channels))}")
         return {
             "step_id": step.id,
             "agent": step.agent,
             "task": goal,
-            "thought": "[staging] reversible patch staged",
-            "output": f"Staged patch {patch.get('patch_id', '')[:8]}",
+            "thought": "[staging] reversible patch staged — see _patch.data for full diff",
+            "output": " · ".join(bits),
             "status": "success",
             "risk": 0.02,
             "actions": ["staged_json_patch"],
-            "metrics": {},
-            "tool_trace": [],
+            "metrics": {
+                "staged_steps": float(len(step_ids)),
+                "crm_rows_touched": float(crm_rows),
+                "monetary_exposure_max_usd": monetary_max,
+            },
+            "tool_trace": [f"stage:patch={patch_short}:steps={len(step_ids)}:crm_rows={crm_rows}"],
             "_patch": patch,
         }
 
@@ -409,11 +656,20 @@ async def run_plan_dag_continue(
     smap = plan.step_by_id()
     levels = topological_levels(smap)
     step_results = dict(step_results)
+    total_waves = len(levels)
 
-    for level in levels:
+    for wave_idx, level in enumerate(levels):
         to_run = [sid for sid in level if sid not in step_results]
         if not to_run:
             continue
+        await _emit(
+            "wave.started",
+            wave_index=wave_idx,
+            wave_total=total_waves,
+            step_ids=list(to_run),
+            thread_id=thread_id,
+            correlation_id=correlation_id,
+        )
 
         async def _run(sid: str) -> Tuple[str, Dict[str, Any]]:
             st = smap[sid]
@@ -424,6 +680,7 @@ async def run_plan_dag_continue(
                 correlation_id=correlation_id,
                 thread_id=thread_id,
                 tx_stage=tx_stage,
+                plan=plan,
             )
             return sid, r
 
@@ -455,6 +712,7 @@ async def run_plan_dag_continue(
                     correlation_id=correlation_id,
                     thread_id=thread_id,
                     tx_stage=tx_stage,
+                    plan=plan,
                 )
                 r.setdefault("planner_meta", {})
                 if isinstance(r["planner_meta"], dict):
@@ -472,6 +730,15 @@ async def run_plan_dag_continue(
             if res.get("status") == "failed":
                 raise RuntimeError(f"Step {sid} failed: {res.get('output')}")
 
+        await _emit(
+            "wave.completed",
+            wave_index=wave_idx,
+            wave_total=total_waves,
+            step_ids=list(to_run),
+            statuses={sid: wave_results[sid].get("status") for sid in to_run},
+            thread_id=thread_id,
+        )
+
         if hitl_pause:
             for sid in to_run:
                 st = smap[sid]
@@ -479,6 +746,12 @@ async def run_plan_dag_continue(
                     st.tool == "interrupt"
                     and step_results[sid].get("status") == "pending_review"
                 ):
+                    await _emit(
+                        "interrupt.fired",
+                        step_id=sid,
+                        thread_id=thread_id,
+                        correlation_id=correlation_id,
+                    )
                     return step_results, PauseInfo(
                         plan=plan,
                         goal=goal,
@@ -532,8 +805,26 @@ async def run_plan_with_replan(
     failure_note: Optional[str] = None
     last_plan: Optional[PlanDAG] = None
     for _attempt in range(passes):
+        if failure_note is not None:
+            await _emit(
+                "plan.replanning",
+                attempt=_attempt + 1,
+                reason=str(failure_note)[:240],
+                thread_id=thread_id,
+                correlation_id=correlation_id,
+            )
         plan, used_stub = await build_plan_dag(goal, failure_note=failure_note)
         last_plan = plan
+        await _emit(
+            "plan.built",
+            attempt=_attempt + 1,
+            n_steps=len(plan.steps),
+            agents=sorted({s.agent for s in plan.steps}),
+            tools=sorted({s.tool for s in plan.steps}),
+            used_offline_stub=used_stub,
+            thread_id=thread_id,
+            correlation_id=correlation_id,
+        )
         try:
             results, pause = await run_plan_dag(
                 plan,

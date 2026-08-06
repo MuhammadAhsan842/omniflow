@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
-from typing import Any, Dict, Optional
+import logging
+from datetime import datetime, timezone
+from typing import Any, AsyncIterator, Dict, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -30,8 +34,14 @@ from src.agents.omniflow import (
     resume_omniflow_async,
     run_omniflow_async,
 )
+from src.agents.planner_engine import (
+    reset_run_event_emitter,
+    set_run_event_emitter,
+)
 from src.agents.persistence import (
+    count_pending_human_interrupts,
     list_pending_human_interrupts,
+    mark_stale_human_interrupts,
     record_outcome,
     refresh_all_thresholds_empirical_bayes,
 )
@@ -204,10 +214,25 @@ async def list_pending_interrupts(
     current_user: dict = Depends(require_agents_permission("agents:graph:run")),
     db: AsyncSession = Depends(get_db),
     limit: int = 50,
+    max_age_hours: Optional[int] = 168,
+    include_stale: bool = False,
 ) -> Dict[str, Any]:
-    """Persisted HITL gates awaiting approval (tenant-scoped)."""
+    """Persisted HITL gates awaiting approval (tenant-scoped).
+
+    By default hides interrupts older than `max_age_hours` (7 days) — these
+    are usually from abandoned runs and pollute the inbox forever. Pass
+    `include_stale=true` (or `max_age_hours=0`) to see the full pending set.
+    """
+    effective_max_age = None if include_stale or (max_age_hours or 0) <= 0 else max_age_hours
+    tenant_id = current_user["tenant_id"]
     rows = await list_pending_human_interrupts(
-        db, tenant_id=current_user["tenant_id"], limit=min(limit, 100)
+        db,
+        tenant_id=tenant_id,
+        limit=min(limit, 100),
+        max_age_hours=effective_max_age,
+    )
+    counts = await count_pending_human_interrupts(
+        db, tenant_id=tenant_id, max_age_hours=max_age_hours or 168
     )
     return {
         "items": [
@@ -220,8 +245,37 @@ async def list_pending_interrupts(
                 "created_at": r.created_at.isoformat() if r.created_at else None,
             }
             for r in rows
-        ]
+        ],
+        "counts": counts,
+        "filters": {
+            "max_age_hours": effective_max_age,
+            "include_stale": include_stale,
+        },
     }
+
+
+@router.post("/interrupts/cleanup-stale")
+async def cleanup_stale_interrupts(
+    older_than_hours: int = 168,
+    current_user: dict = Depends(require_agents_permission("agents:graph:run")),
+    db: AsyncSession = Depends(get_db),
+) -> Dict[str, Any]:
+    """Bulk-mark abandoned `pending` interrupts as `stale`.
+
+    Hygiene for tenants where runs were abandoned without resolution.
+    Returns the count of interrupts marked stale.
+    """
+    if older_than_hours < 1:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="older_than_hours must be >= 1",
+        )
+    n = await mark_stale_human_interrupts(
+        db,
+        tenant_id=current_user["tenant_id"],
+        older_than_hours=older_than_hours,
+    )
+    return {"ok": True, "marked_stale": n, "older_than_hours": older_than_hours}
 
 
 @router.post("/interrupts/{interrupt_id}/resolve")
@@ -294,6 +348,173 @@ async def omniflow_run(
     if idempotency_key and result.get("done"):
         idempotency_set(tenant_id, idempotency_key, result)
     return result
+
+
+_logger = logging.getLogger(__name__)
+
+_STREAM_SENTINEL_RUN_DONE = "__omniflow_run_done__"
+_STREAM_KEEPALIVE_SECONDS = 12.0
+
+
+def _sse_frame(event: Dict[str, Any]) -> str:
+    """Format a single event as a Server-Sent Events `data:` frame.
+
+    Front-ends that consume `text/event-stream` (`EventSource`, fetch+
+    `getReader`) split on blank lines. We emit one JSON-encoded event per
+    frame and reserve the `event:` field for the event type so clients can
+    `addEventListener('step.completed', …)` directly.
+    """
+    payload = json.dumps(event, default=str)
+    event_type = str(event.get("event") or "message")
+    return f"event: {event_type}\ndata: {payload}\n\n"
+
+
+@router.post("/run/stream")
+async def omniflow_run_stream(
+    body: OmniFlowRunRequest,
+    current_user: dict = Depends(require_agents_permission("agents:graph:run")),
+    db: AsyncSession = Depends(get_db),
+) -> StreamingResponse:
+    """Run a goal and stream live progress as Server-Sent Events.
+
+    Event types (`event:` line):
+      • `run.started`        — orchestration accepted, before plan is built
+      • `plan.built`         — DAG emitted by the planner LLM
+      • `plan.replanning`    — replan triggered after a step failure
+      • `wave.started`       — a topological wave begins (with step_ids)
+      • `step.started`       — a single step starts running
+      • `step.completed`     — step result available (status, output_preview)
+      • `step.failed`        — step raised (rare; replan kicks in)
+      • `wave.completed`     — all steps in the wave finished
+      • `interrupt.fired`    — HITL gate; the run pauses, interrupt_id follows in `run.paused`
+      • `run.paused`         — final terminal event when the run is paused
+      • `run.completed`      — final terminal event when the run is done
+      • `run.failed`         — final terminal event on uncaught error
+      • `:keepalive`         — comment frame every ~12s so proxies don't drop the socket
+    """
+    tenant_id = current_user["tenant_id"]
+    user_id = current_user["user_id"]
+    if not rate_limit_allow(tenant_id, user_id, settings.AGENTS_RATE_LIMIT_PER_MINUTE):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS, detail="Agent rate limit exceeded"
+        )
+
+    queue: asyncio.Queue = asyncio.Queue(maxsize=512)
+
+    async def emitter(event: Dict[str, Any]) -> None:
+        try:
+            await queue.put(event)
+        except Exception:
+            # Never propagate emitter failures into the orchestrator path.
+            pass
+
+    async def _orchestrate() -> None:
+        token = set_run_event_emitter(emitter)
+        await emitter(
+            {
+                "event": "run.started",
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "thread_id": body.thread_id,
+                "tenant_id": tenant_id,
+                "goal_preview": body.goal[:300],
+            }
+        )
+        try:
+            result = await run_omniflow_async(
+                body.goal,
+                body.thread_id,
+                db=db,
+                tenant_id=tenant_id,
+                user_id=user_id,
+            )
+        except Exception as e:  # noqa: BLE001 — terminal event mirrors any failure
+            _logger.exception("omniflow_run_stream orchestration failed")
+            await emitter(
+                {
+                    "event": "run.failed",
+                    "ts": datetime.now(timezone.utc).isoformat(),
+                    "error": str(e)[:400],
+                    "thread_id": body.thread_id,
+                }
+            )
+            await queue.put({"event": _STREAM_SENTINEL_RUN_DONE})
+            try:
+                if db.in_transaction():
+                    await db.rollback()
+            except Exception:
+                pass
+            reset_run_event_emitter(token)
+            return
+
+        # Translate the final result into a terminal event.
+        if result.get("pending_interrupt"):
+            terminal = {
+                "event": "run.paused",
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "thread_id": result.get("thread_id"),
+                "correlation_id": result.get("correlation_id"),
+                "interrupt_id": result.get("interrupt_id"),
+                "n_steps_executed": len(result.get("plan_results") or {}),
+                "audit_entries": len(result.get("audit_trail") or []),
+            }
+        else:
+            terminal = {
+                "event": "run.completed",
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "thread_id": result.get("thread_id"),
+                "correlation_id": result.get("correlation_id"),
+                "n_steps_executed": len(result.get("plan_results") or {}),
+                "audit_entries": len(result.get("audit_trail") or []),
+                "headline": (
+                    (result.get("messages") or [{}])[-1].get("content", "")[:240]
+                    if result.get("messages")
+                    else ""
+                ),
+            }
+        await emitter(terminal)
+        await queue.put({"event": _STREAM_SENTINEL_RUN_DONE})
+        try:
+            if db.in_transaction():
+                await db.rollback()
+        except Exception:
+            pass
+        reset_run_event_emitter(token)
+
+    async def event_stream() -> AsyncIterator[str]:
+        task = asyncio.create_task(_orchestrate(), name="omniflow-stream-orchestrate")
+        # Initial frame so the browser EventSource flips to OPEN immediately.
+        yield ": stream open\n\n"
+        try:
+            while True:
+                try:
+                    ev = await asyncio.wait_for(queue.get(), timeout=_STREAM_KEEPALIVE_SECONDS)
+                except asyncio.TimeoutError:
+                    # SSE comment line keeps proxies (nginx, cloudflare) from idling out.
+                    if task.done() and queue.empty():
+                        break
+                    yield ":keepalive\n\n"
+                    continue
+                if ev.get("event") == _STREAM_SENTINEL_RUN_DONE:
+                    break
+                yield _sse_frame(ev)
+        finally:
+            if not task.done():
+                task.cancel()
+                try:
+                    await task
+                except (asyncio.CancelledError, Exception):
+                    pass
+
+    headers = {
+        "Cache-Control": "no-cache, no-transform",
+        "Connection": "keep-alive",
+        "X-Accel-Buffering": "no",
+    }
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers=headers,
+    )
 
 
 @router.post("/run/async")

@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.deps import require_permission
+from src.auth.deps import require_user
 from src.auth.models import User
 from src.db.session import get_db
 from src.modules.talent.service import TalentService
@@ -34,7 +34,7 @@ class CandidateRequest(BaseModel):
 
 @router.get("/jobs")
 async def list_jobs(
-    current_user: User = Depends(require_permission("talent:jobs:view")),
+    current_user: User = Depends(require_user("talent:jobs:view")),
     db: AsyncSession = Depends(get_db)
 ):
     """List all jobs."""
@@ -55,7 +55,7 @@ async def list_jobs(
 @router.post("/jobs")
 async def create_job(
     request: JobRequest,
-    current_user: User = Depends(require_permission("talent:jobs:create")),
+    current_user: User = Depends(require_user("talent:jobs:create")),
     db: AsyncSession = Depends(get_db)
 ):
     """Create a new job posting."""
@@ -75,7 +75,7 @@ async def create_job(
 
 @router.get("/candidates")
 async def list_candidates(
-    current_user: User = Depends(require_permission("talent:candidates:view")),
+    current_user: User = Depends(require_user("talent:candidates:view")),
     db: AsyncSession = Depends(get_db)
 ):
     """List all candidates."""
@@ -99,7 +99,7 @@ async def list_candidates(
 @router.post("/candidates")
 async def create_candidate(
     request: CandidateRequest,
-    current_user: User = Depends(require_permission("talent:candidates:create")),
+    current_user: User = Depends(require_user("talent:candidates:create")),
     db: AsyncSession = Depends(get_db)
 ):
     """Add a new candidate."""
@@ -120,7 +120,7 @@ async def create_candidate(
 @router.post("/candidates/{candidate_id}/screen")
 async def screen_candidate(
     candidate_id: str,
-    current_user: User = Depends(require_permission("talent:candidates:screen")),
+    current_user: User = Depends(require_user("talent:candidates:screen")),
     db: AsyncSession = Depends(get_db)
 ):
     """Screen candidate using TalentAgent."""
