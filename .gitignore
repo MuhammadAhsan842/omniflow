@@ -94,3 +94,4 @@ logs/
 *.tmp
 .cache/
 tmp/
+.claude/
