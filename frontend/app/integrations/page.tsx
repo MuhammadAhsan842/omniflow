@@ -90,10 +90,7 @@ export default function IntegrationsPage() {
         <div>
           <h2 className="text-[19px] font-[700] text-txt-primary mb-[3px]">Integrations</h2>
           <p className="text-[12px] text-txt-secondary max-w-[640px]">
-            Live catalog from{' '}
-            <code className="text-[11px] text-txt-muted">GET /api/v1/integrations/catalog</code>
-            — environment checks plus HTTP probes where credentials exist. No secrets are exposed in the API
-            response.
+            Connect OmniFlow to the tools your team already uses. Status reflects live connection health.
             {loading ? ' · Loading…' : ''}
             {catalog?.generated_at ? (
               <>
@@ -123,8 +120,7 @@ export default function IntegrationsPage() {
       {connectors.length === 0 ? (
         <Card className="mb-6">
           <p className="text-[12px] text-txt-muted">
-            No catalog payload. Ensure the API exposes{' '}
-            <code className="text-[11px]">/integrations/catalog</code> and you are authenticated if required.
+            No integrations available yet. Sign in and refresh to load your connector catalog.
           </p>
         </Card>
       ) : (
@@ -152,64 +148,40 @@ export default function IntegrationsPage() {
         <p className="text-[10.5px] text-txt-muted mb-6 leading-relaxed max-w-[720px]">{catalog.notes}</p>
       ) : null}
 
-      <h3 className="text-[11px] font-semibold uppercase tracking-[0.8px] text-txt-muted mb-3">
-        Bridge &amp; infrastructure
-      </h3>
-      <div className="stats-row grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-[12px] mb-[20px]">
-        <StatCard
-          label="Database reachable"
-          value={health?.database_reachable === true ? 'Yes' : health?.database_reachable === false ? 'No' : '—'}
-          color="emerald"
-        />
-        <StatCard
-          label="DB latency (ms)"
-          value={typeof health?.database_latency_ms === 'number' ? String(health.database_latency_ms) : '—'}
-          color="blue"
-        />
-        <StatCard
-          label="Slack slash signing"
-          value={health?.slack_commands_configured === true ? 'On' : 'Off'}
-          color="violet"
-        />
-        <StatCard
-          label="Teams bridge"
-          value={health?.teams_bridge_configured === true ? 'On' : 'Off'}
-          color="teal"
-        />
-        <StatCard label="CRM registry probes" value={String(crmList.length)} color="amber" />
+      <div className="section-header" style={{marginBottom:'12px'}}>Infrastructure health</div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-0 mb-5" style={{background:'var(--bg-surface)',border:'1px solid var(--border-subtle)',borderRadius:'var(--radius-lg)',overflow:'hidden'}}>
+        {(() => {
+          const dbOk = health?.database_reachable === true
+          const slackOn = health?.slack_commands_configured === true
+          const teamsOn = health?.teams_bridge_configured === true
+          const dbLatency = typeof health?.database_latency_ms === 'number' ? health.database_latency_ms : null
+          const infraRows: { dot: string; label: string; value: string; valueColor: string }[] = [
+            { dot: dbOk ? 'var(--accent-green)' : 'var(--accent-red)', label: 'Database', value: dbOk ? 'Reachable' : 'Unreachable', valueColor: dbOk ? 'var(--accent-green)' : 'var(--accent-red)' },
+            { dot: dbLatency != null ? 'var(--accent-green)' : 'var(--text-tertiary)', label: 'DB latency', value: dbLatency != null ? `${dbLatency} ms` : '--', valueColor: dbLatency != null ? 'var(--text-secondary)' : 'var(--text-tertiary)' },
+            { dot: slackOn ? 'var(--accent-green)' : 'var(--accent-red)', label: 'Slack signing', value: slackOn ? 'On' : 'Off', valueColor: slackOn ? 'var(--accent-green)' : 'var(--accent-red)' },
+            { dot: teamsOn ? 'var(--accent-green)' : 'var(--accent-red)', label: 'Teams bridge', value: teamsOn ? 'On' : 'Off', valueColor: teamsOn ? 'var(--accent-green)' : 'var(--accent-red)' },
+          ]
+          ;(crmList as CrmProbe[]).forEach((row) => {
+            infraRows.push({
+              dot: row.ok !== false && !row.error ? 'var(--accent-green)' : 'var(--accent-red)',
+              label: row.display_name ?? row.provider ?? 'CRM',
+              value: `${row.ok !== false && !row.error ? 'OK' : 'Error'}${typeof row.latency_ms === 'number' ? ` · ${row.latency_ms} ms` : ''}`,
+              valueColor: row.ok !== false && !row.error ? 'var(--accent-green)' : 'var(--accent-red)',
+            })
+          })
+          return infraRows.map((r, i) => (
+            <div key={i} className="flex items-center gap-3 px-5" style={{height:'40px',borderBottom:'1px solid var(--border-subtle)'}}>
+              <span className="inline-block w-[6px] h-[6px] rounded-full flex-shrink-0" style={{background:r.dot}}/>
+              <span style={{fontSize:'12px',color:'var(--text-secondary)',flex:1}}>{r.label}</span>
+              <span style={{fontSize:'12px',fontWeight:500,color:r.valueColor}}>{r.value}</span>
+            </div>
+          ))
+        })()}
       </div>
 
-      <div className="g2 grid grid-cols-1 lg:grid-cols-2 gap-[14px] mb-[16px]">
-        <Card title="Bridge capabilities" subtitle="Slack / Teams endpoints (JSON)" noPadding>
-          <pre className="text-[10px] font-mono p-4 overflow-x-auto max-h-[240px] overflow-y-auto text-txt-secondary">
-            {caps ? JSON.stringify(caps, null, 2) : loading ? '…' : '—'}
-          </pre>
-        </Card>
-        <Card title="CRM provider health" subtitle="From build_registry() probes" noPadding>
-          <div className="overflow-x-auto max-h-[240px] overflow-y-auto p-2">
-            {crmList.length === 0 ? (
-              <div className="p-4 text-[12px] text-txt-muted text-center">No CRM rows.</div>
-            ) : (
-              <ul className="space-y-2">
-                {(crmList as CrmProbe[]).map((row, i) => (
-                  <li
-                    key={i}
-                    className="text-[10.5px] font-mono text-txt-secondary border border-line rounded-md p-2 bg-bg-base"
-                  >
-                    <span className="text-txt-primary font-sans font-semibold text-[11px]">
-                      {row.display_name ?? row.provider ?? 'CRM'}
-                    </span>{' '}
-                    <Badge variant={row.ok !== false && !row.error ? 'green' : 'plain'}>
-                      {row.ok !== false && !row.error ? 'OK' : 'Check'}
-                    </Badge>
-                    <div className="mt-1 break-all opacity-90">{JSON.stringify(row)}</div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </Card>
-      </div>
+      {caps && typeof caps === 'object' && 'slack_commands' in caps && (caps as Record<string,unknown>).slack_commands === false && (
+        <div className="callout amber mb-5">Slack is not connected yet — contact your administrator to enable Slack notifications.</div>
+      )}
     </AppLayout>
   )
 }

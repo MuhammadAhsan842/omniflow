@@ -12,7 +12,9 @@
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "test": "jest",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "storybook": "storybook dev -p 6006",
+    "build-storybook": "storybook build"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
@@ -40,6 +42,12 @@
     "zustand": "^4.4.0"
   },
   "devDependencies": {
+    "@storybook/addon-a11y": "^8.4.7",
+    "@storybook/addon-essentials": "^8.4.7",
+    "@storybook/blocks": "^8.4.7",
+    "@storybook/nextjs": "^8.4.7",
+    "@storybook/react": "^8.4.7",
+    "@storybook/test": "^8.4.7",
     "@tailwindcss/postcss": "^4.2.2",
     "@testing-library/jest-dom": "^6.1.0",
     "@testing-library/react": "^14.0.0",
@@ -48,6 +56,7 @@
     "@types/react-dom": "^18.2.0",
     "@typescript-eslint/eslint-plugin": "^6.0.0",
     "@typescript-eslint/parser": "^6.0.0",
+    "ajv": "^8.20.0",
     "autoprefixer": "^10.4.27",
     "eslint": "^8.50.0",
     "eslint-config-next": "^15.0.0",
@@ -55,6 +64,7 @@
     "jest-environment-jsdom": "^29.0.0",
     "postcss": "^8.5.8",
     "prettier": "^3.0.0",
+    "storybook": "^8.4.7",
     "tailwindcss": "^4.2.2",
     "typescript": "^5.0.0"
   },

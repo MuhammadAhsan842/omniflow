@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.db.session import get_db
-from src.auth.deps import require_permission
+from src.auth.deps import require_user
 from src.auth.models import User
 from src.modules.dashboard.service import DashboardService
 
@@ -54,7 +54,7 @@ class ActivityItem(BaseModel):
 
 @router.get("/kpis", response_model=DashboardResponse)
 async def get_dashboard_kpis(
-    current_user: User = Depends(require_permission("dashboard:kpis:view")),
+    current_user: User = Depends(require_user("dashboard:kpis:view")),
     db: AsyncSession = Depends(get_db)
 ):
     """
@@ -76,7 +76,7 @@ async def get_dashboard_kpis(
 @router.get("/activity-feed", response_model=list[ActivityItem])
 async def get_activity_feed(
     limit: int = 50,
-    current_user: User = Depends(require_permission("dashboard:activity:view")),
+    current_user: User = Depends(require_user("dashboard:activity:view")),
     db: AsyncSession = Depends(get_db)
 ):
     """Get cross-module activity feed"""

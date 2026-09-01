@@ -31,7 +31,7 @@ export const ToastContainer: React.FC = () => {
   const { notifications, removeNotification } = useUIStore()
 
   return (
-    <div className="fixed bottom-6 right-6 flex flex-col gap-2 pointer-events-none z-[999]">
+    <div className="fixed bottom-6 right-6 flex flex-col gap-2 pointer-events-none z-[999] max-w-[360px]">
       {notifications.map((notification) => (
         <Toast
           key={notification.id}
@@ -52,7 +52,7 @@ const Toast: React.FC<ToastProps> = ({ notification, onClose }) => {
   const Icon = TOAST_ICONS[notification.type as keyof typeof TOAST_ICONS]
 
   useEffect(() => {
-    const timer = setTimeout(onClose, 3000)
+    const timer = setTimeout(onClose, 4000)
     return () => clearTimeout(timer)
   }, [onClose])
 
@@ -73,7 +73,7 @@ const Toast: React.FC<ToastProps> = ({ notification, onClose }) => {
         onClick={onClose}
         className="flex-shrink-0 opacity-50 hover:opacity-100 transition-opacity"
       >
-        ✕
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
     </div>
   )

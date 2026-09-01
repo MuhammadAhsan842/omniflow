@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from datetime import datetime
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.auth.deps import require_permission
+from src.auth.deps import require_user
 from src.auth.models import User
 from src.db.session import get_db
 from src.modules.finance.service import FinanceService
@@ -33,7 +33,7 @@ class PaymentRequest(BaseModel):
 
 @router.get("/invoices")
 async def list_invoices(
-    current_user: User = Depends(require_permission("finance:invoices:view")),
+    current_user: User = Depends(require_user("finance:invoices:view")),
     db: AsyncSession = Depends(get_db)
 ):
     """List all invoices."""
@@ -58,7 +58,7 @@ async def list_invoices(
 @router.post("/invoices")
 async def create_invoice(
     request: InvoiceRequest,
-    current_user: User = Depends(require_permission("finance:invoices:create")),
+    current_user: User = Depends(require_user("finance:invoices:create")),
     db: AsyncSession = Depends(get_db)
 ):
     """Create a new invoice."""
@@ -80,7 +80,7 @@ async def create_invoice(
 @router.post("/invoices/{invoice_id}/pay")
 async def pay_invoice(
     invoice_id: str,
-    current_user: User = Depends(require_permission("finance:invoices:pay")),
+    current_user: User = Depends(require_user("finance:invoices:pay")),
     db: AsyncSession = Depends(get_db)
 ):
     """Send invoice for payment."""
@@ -91,7 +91,7 @@ async def pay_invoice(
 
 @router.get("/payments")
 async def list_payments(
-    current_user: User = Depends(require_permission("finance:payments:view")),
+    current_user: User = Depends(require_user("finance:payments:view")),
     db: AsyncSession = Depends(get_db)
 ):
     """List all payments."""
@@ -101,7 +101,7 @@ async def list_payments(
 @router.post("/payments")
 async def create_payment(
     request: PaymentRequest,
-    current_user: User = Depends(require_permission("finance:payments:create")),
+    current_user: User = Depends(require_user("finance:payments:create")),
     db: AsyncSession = Depends(get_db)
 ):
     """Create a new payment."""
@@ -120,7 +120,7 @@ async def create_payment(
 @router.post("/payments/{payment_id}/approve")
 async def approve_payment(
     payment_id: str,
-    current_user: User = Depends(require_permission("finance:payments:approve")),
+    current_user: User = Depends(require_user("finance:payments:approve")),
     db: AsyncSession = Depends(get_db)
 ):
     """Approve a payment."""
@@ -135,7 +135,7 @@ async def approve_payment(
 
 @router.get("/metrics")
 async def get_finance_metrics(
-    current_user: User = Depends(require_permission("dashboard:kpis:view")),
+    current_user: User = Depends(require_user("dashboard:kpis:view")),
     db: AsyncSession = Depends(get_db)
 ):
     """Get finance metrics."""

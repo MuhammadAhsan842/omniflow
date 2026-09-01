@@ -124,6 +124,28 @@ async def _probe_slack_bot() -> Tuple[bool, str, Optional[int]]:
         return False, str(e)[:120], _ms(t0)
 
 
+async def _probe_open_api(
+    url: str, headers: Optional[Dict[str, str]] = None, timeout: float = 12.0
+) -> Tuple[bool, str, Optional[int]]:
+    """GET a credential-free open-data API; success is any non-error HTTP status.
+
+    Powers the prospecting connectors (NPI Registry, GLEIF, SEC EDGAR) — open
+    government / open-data APIs that need no key, so status is purely reachability.
+    """
+    if httpx is None:
+        return False, "httpx not installed", None
+    t0 = time.perf_counter()
+    try:
+        async with httpx.AsyncClient(timeout=timeout, follow_redirects=True) as client:
+            r = await client.get(url, headers=headers or {})
+        ms = _ms(t0)
+        if r.status_code < 400:
+            return True, f"{ms} ms", ms
+        return False, f"HTTP {r.status_code}", ms
+    except Exception as e:
+        return False, str(e)[:120], _ms(t0)
+
+
 def _crm_row(crm_map: Dict[str, Any], provider: str) -> Optional[Dict[str, Any]]:
     return crm_map.get(provider.lower())
 
@@ -144,6 +166,22 @@ def _merge_status(
     return "degraded", probe_detail or "Partial configuration"
 
 
+def _oss_connector(
+    cid: str, icon: str, name: str, category: str, detail: str
+) -> Dict[str, Any]:
+    """An open-source, self-hostable connector — `off` until an instance is configured."""
+    return {
+        "id": cid,
+        "icon": icon,
+        "name": name,
+        "category": category,
+        "status": "off",
+        "detail": detail,
+        "latency_ms": None,
+        "oss": True,
+    }
+
+
 async def build_integration_catalog() -> Dict[str, Any]:
     crm_rows = await crm_provider_health_rows()
     crm_map: Dict[str, Any] = {}
@@ -152,11 +190,22 @@ async def build_integration_catalog() -> Dict[str, Any]:
         if pid:
             crm_map[pid] = row
 
-    stripe_t, bh_t, mc_t, slack_t = await asyncio.gather(
+    (
+        stripe_t, bh_t, mc_t, slack_t,
+        npi_t, gleif_t, sec_t,
+    ) = await asyncio.gather(
         _probe_stripe(),
         _probe_bamboohr(),
         _probe_mailchimp(),
         _probe_slack_bot(),
+        _probe_open_api(
+            "https://npiregistry.cms.hhs.gov/api/?version=2.1&city=Hartford&state=CT&limit=1"
+        ),
+        _probe_open_api("https://api.gleif.org/api/v1/lei-records?page%5Bsize%5D=1"),
+        _probe_open_api(
+            "https://data.sec.gov/submissions/CIK0000320193.json",
+            headers={"User-Agent": "OmniFlow/1.0 integrations@omniflow.dev"},
+        ),
     )
 
     # --- Salesforce (CRM registry probe) ---
@@ -185,6 +234,28 @@ async def build_integration_catalog() -> Dict[str, Any]:
     else:
         sf_status = "off"
         sf_detail = "Set SALESFORCE_INSTANCE_URL + SALESFORCE_ACCESS_TOKEN"
+
+    # --- Twenty CRM (open-source CRM; live status via the CRM registry probe) ---
+    tw_row = _crm_row(crm_map, "twenty")
+    tw_status: ConnectorStatus
+    tw_detail: str
+    tw_ms: Optional[int] = None
+    if tw_row:
+        tw_ms = tw_row.get("latency_ms")
+        if tw_row.get("error"):
+            tw_status = "degraded"
+            tw_detail = str(tw_row.get("error"))[:140]
+        elif tw_row.get("ok") is False:
+            tw_status = "degraded"
+            tw_detail = "CRM health probe reported not OK"
+        else:
+            tw_status = "connected"
+            tw_detail = (
+                f"Twenty API probe · {tw_ms} ms" if tw_ms is not None else "Twenty API probe OK"
+            )
+    else:
+        tw_status = "off"
+        tw_detail = "Open-source CRM — connect a Twenty instance to go live"
 
     # --- QuickBooks ---
     qb_id = (settings.QUICKBOOKS_CLIENT_ID or "").strip()
@@ -276,6 +347,49 @@ async def build_integration_catalog() -> Dict[str, Any]:
         "Set STRIPE_API_KEY",
     )
 
+    # --- Prospecting data sources (an Apollo-style B2B lead stack, open APIs) ---
+    npi_ok, npi_info, npi_ms = npi_t
+    if npi_ok:
+        npi_status: ConnectorStatus = "connected"
+        npi_detail = f"NPI Registry live · {npi_info} · every US provider & practice (CMS)"
+    else:
+        npi_status = "degraded"
+        npi_detail = f"NPI Registry unreachable · {npi_info}"
+
+    gleif_ok, gleif_info, gleif_ms = gleif_t
+    if gleif_ok:
+        gleif_status: ConnectorStatus = "connected"
+        gleif_detail = f"GLEIF LEI API live · {gleif_info} · 2.7M+ verified legal entities"
+    else:
+        gleif_status = "degraded"
+        gleif_detail = f"GLEIF LEI API unreachable · {gleif_info}"
+
+    sec_ok, sec_info, sec_ms = sec_t
+    if sec_ok:
+        sec_status: ConnectorStatus = "connected"
+        sec_detail = f"SEC EDGAR data API live · {sec_info} · US public-company filings"
+    else:
+        sec_status = "degraded"
+        sec_detail = f"SEC EDGAR data API unreachable · {sec_info}"
+
+    oc_token = (getattr(settings, "OPENCORPORATES_API_TOKEN", "") or "").strip()
+    if oc_token:
+        oc_status: ConnectorStatus = "degraded"
+        oc_detail = "API token set — open company-registry API ready (200M+ companies)"
+    else:
+        oc_status = "off"
+        oc_detail = (
+            "Set OPENCORPORATES_API_TOKEN — open company registry (200M+ companies, 140+ jurisdictions)"
+        )
+
+    ch_key = (getattr(settings, "COMPANIES_HOUSE_API_KEY", "") or "").strip()
+    if ch_key:
+        ch_status: ConnectorStatus = "degraded"
+        ch_detail = "API key set — UK official company register ready"
+    else:
+        ch_status = "off"
+        ch_detail = "Set COMPANIES_HOUSE_API_KEY — free UK official company register API"
+
     connectors: List[Dict[str, Any]] = [
         {
             "id": "salesforce",
@@ -349,6 +463,128 @@ async def build_integration_catalog() -> Dict[str, Any]:
             "detail": st_line,
             "latency_ms": st_ms,
         },
+        # --- Open-source alternatives (self-hostable; no vendor lock-in) ---
+        {
+            "id": "twenty",
+            "icon": "🟣",
+            "name": "Twenty CRM",
+            "category": "CRM · Open-source · GrowthFlow",
+            "status": tw_status,
+            "detail": tw_detail,
+            "latency_ms": tw_ms,
+            "oss": True,
+        },
+        _oss_connector(
+            "akaunting",
+            "📒",
+            "Akaunting",
+            "Accounting · Open-source · FinanceFlow",
+            "Open-source accounting — alternative to QuickBooks. Self-hostable; connect during onboarding.",
+        ),
+        _oss_connector(
+            "orangehrm",
+            "🧑‍💼",
+            "OrangeHRM",
+            "HRIS · Open-source · TalentFlow",
+            "Open-source HR system — alternative to BambooHR. Self-hostable; connect during onboarding.",
+        ),
+        _oss_connector(
+            "listmonk",
+            "📨",
+            "Listmonk",
+            "Email marketing · Open-source · MarketFlow",
+            "Open-source newsletters & campaigns — alternative to Mailchimp. Self-hostable.",
+        ),
+        _oss_connector(
+            "mattermost",
+            "🗨️",
+            "Mattermost",
+            "Messaging · Open-source · All modules",
+            "Open-source team messaging — alternative to Slack. Self-hostable; same slash-command bridge.",
+        ),
+        _oss_connector(
+            "matomo",
+            "📊",
+            "Matomo",
+            "Analytics · Open-source · MarketFlow",
+            "Open-source, privacy-first analytics — alternative to Google Ads / Analytics. Self-hostable.",
+        ),
+        _oss_connector(
+            "documenso",
+            "🖋️",
+            "Documenso",
+            "E-signature · Open-source · GrowthFlow",
+            "Open-source e-signature — alternative to DocuSign. Self-hostable.",
+        ),
+        _oss_connector(
+            "lago",
+            "🧾",
+            "Lago",
+            "Billing · Open-source · FinanceFlow",
+            "Open-source billing & metering — alternative to Stripe Billing. Self-hostable.",
+        ),
+        # --- Prospecting data sources (Apollo alternative — open APIs, no lock-in) ---
+        {
+            "id": "npi_registry",
+            "icon": "🩺",
+            "name": "NPPES NPI Registry",
+            "category": "Prospect data · Open API · GrowthFlow",
+            "status": npi_status,
+            "detail": npi_detail,
+            "latency_ms": npi_ms,
+        },
+        {
+            "id": "gleif",
+            "icon": "🌐",
+            "name": "GLEIF LEI",
+            "category": "Firmographics · Open API · GrowthFlow",
+            "status": gleif_status,
+            "detail": gleif_detail,
+            "latency_ms": gleif_ms,
+        },
+        {
+            "id": "sec_edgar",
+            "icon": "📈",
+            "name": "SEC EDGAR",
+            "category": "Firmographics · Open API · GrowthFlow",
+            "status": sec_status,
+            "detail": sec_detail,
+            "latency_ms": sec_ms,
+        },
+        {
+            "id": "opencorporates",
+            "icon": "🏛️",
+            "name": "OpenCorporates",
+            "category": "Company registry · Open data · GrowthFlow",
+            "status": oc_status,
+            "detail": oc_detail,
+            "latency_ms": None,
+        },
+        {
+            "id": "companies_house",
+            "icon": "🇬🇧",
+            "name": "Companies House (UK)",
+            "category": "Company registry · Open API · GrowthFlow",
+            "status": ch_status,
+            "detail": ch_detail,
+            "latency_ms": None,
+        },
+        _oss_connector(
+            "searxng",
+            "🔎",
+            "SearXNG",
+            "Prospect search · Open-source · GrowthFlow",
+            "Open-source meta-search — programmatic web/SERP discovery for prospecting. "
+            "Self-hostable; set SEARXNG_URL.",
+        ),
+        _oss_connector(
+            "wappalyzer",
+            "🧩",
+            "Wappalyzer",
+            "Prospect enrichment · Open-source · GrowthFlow",
+            "Open-source tech-stack detection — enrich prospects by the software a company runs. "
+            "Self-hostable.",
+        ),
     ]
 
     counts: Dict[str, int] = {"connected": 0, "degraded": 0, "off": 0}

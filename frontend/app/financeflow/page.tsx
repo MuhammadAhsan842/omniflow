@@ -5,6 +5,7 @@ import { AppLayout } from '@/components/Layout'
 import { StatCard, Card, Badge, Button, EmptyState } from '@/components/UIComponents'
 import { apiClient } from '@/services/apiClient'
 import { formatCurrencyUsd, formatThousands } from '@/lib/format'
+import { AnalyticsDashboard } from '@/components/analytics/AnalyticsDashboard'
 
 type InvoiceRow = {
   id: string
@@ -42,6 +43,7 @@ export default function FinanceFlowPage() {
   const [invoices, setInvoices] = useState<InvoiceRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [tab, setTab] = useState<'overview' | 'analytics'>('overview')
 
   useEffect(() => {
     let mounted = true
@@ -79,8 +81,7 @@ export default function FinanceFlowPage() {
         <div>
           <h1 className="page-title">FinanceFlow</h1>
           <p className="page-subtitle">
-            Revenue, collection, and invoice ledger for your tenant.
-            {loading ? ' · Loading…' : ''}
+            {loading ? <span className="skeleton-text w-[240px]" /> : 'Revenue, collections, and your full invoice ledger.'}
           </p>
         </div>
         <div className="flex gap-2 shrink-0">
@@ -89,7 +90,42 @@ export default function FinanceFlowPage() {
         </div>
       </div>
 
+      <div className="tabs">
+        <button
+          type="button"
+          className={tab === 'overview' ? 'tab-btn active' : 'tab-btn'}
+          onClick={() => setTab('overview')}
+        >
+          Overview
+        </button>
+        <button
+          type="button"
+          className={tab === 'analytics' ? 'tab-btn active' : 'tab-btn'}
+          onClick={() => setTab('analytics')}
+        >
+          Analytics
+        </button>
+      </div>
+
+      {tab === 'analytics' && (
+        <div className="light bg-surface-0 text-fg-primary rounded-[var(--radius-lg)] overflow-hidden border border-line">
+          <AnalyticsDashboard />
+        </div>
+      )}
+
+      {tab === 'overview' && (
+        <>
       {error ? <p className="text-[12px] text-red-400 mb-4">{error}</p> : null}
+
+      {overdue > 0 && (
+        <div className="alert-banner warning mb-6">
+          <svg className="alert-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <div>
+            <div className="alert-title">{formatThousands(overdue)} overdue invoice{overdue !== 1 ? 's' : ''}</div>
+            <div className="alert-sub">Review invoices past their due date and take action.</div>
+          </div>
+        </div>
+      )}
 
       <div className="stats-row grid grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-[12px] mb-[20px]">
         <StatCard label="Total revenue (invoices)" value={formatCurrencyUsd(revenue)} color="emerald" />
@@ -102,6 +138,39 @@ export default function FinanceFlowPage() {
           color="teal"
         />
       </div>
+
+      {(() => {
+        const needsAttention = invoices
+          .filter((inv) => {
+            const s = (inv.status || '').toLowerCase()
+            return s === 'overdue' || s === 'sent' || s === 'viewed' || s === 'pending'
+          })
+          .sort((a, b) => (b.amount ?? 0) - (a.amount ?? 0))
+          .slice(0, 5)
+        if (needsAttention.length === 0) return null
+        return (
+          <Card
+            title={
+              <>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--accent-amber)" strokeWidth="2" className="shrink-0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                Needs your attention
+              </>
+            }
+            headerAction={<span className="status-badge partial">{needsAttention.length} flagged</span>}
+            noPadding
+            className="mb-6"
+          >
+            {needsAttention.map((inv) => (
+              <div key={inv.id} className="cfo-flag-row">
+                <div className="cfo-company">{inv.client_name || inv.client_email || inv.invoice_number || 'Invoice'}</div>
+                <div className="cfo-detail">{inv.invoice_number || '—'}</div>
+                <div className="cfo-deal" style={{ color: 'var(--accent-green)', fontWeight: 700 }}>{formatCurrencyUsd(inv.amount ?? 0, false)}</div>
+                <Badge variant={statusVariant(inv.status)}>{inv.status ?? '—'}</Badge>
+              </div>
+            ))}
+          </Card>
+        )
+      })()}
 
       <Card title="Invoices" headerAction={<Badge variant="green">{invoices.length} rows</Badge>} noPadding>
         <div className="overflow-x-auto max-h-[420px] overflow-y-auto">
@@ -142,6 +211,8 @@ export default function FinanceFlowPage() {
           )}
         </div>
       </Card>
+        </>
+      )}
     </AppLayout>
   )
 }

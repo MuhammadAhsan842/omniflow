@@ -12,9 +12,12 @@ from src.config import settings
 from src.api.middleware import LoggingMiddleware, ErrorHandlingMiddleware
 from src.api.system_routes import router as system_router
 from src.auth.routes import router as auth_router
+from src.auth.rbac_routes import router as rbac_router
 from src.modules.dashboard.routes import router as dashboard_router
 from src.modules.talent.routes import router as talent_router
 from src.modules.finance.routes import router as finance_router
+from src.modules.sales.routes import router as sales_router
+from src.modules.marketing.routes import router as marketing_router
 from src.workflow.routes import router as workflow_router
 from src.workflow.omni_routes import router as omni_platform_router
 from src.workflow.process_intel_routes import router as process_intel_router
@@ -98,6 +101,17 @@ async def lifespan(app: FastAPI):
         logger.info("✓ Omni platform DDL ensured")
     except Exception as e:
         logger.error(f"✗ Omni platform DDL skipped/failed: {e}")
+
+    try:
+        from src.db.session import engine as _db_engine
+        from src.modules.sales.service import ensure_sales_tables
+        from src.modules.marketing.service import ensure_marketing_tables
+
+        await asyncio.wait_for(ensure_sales_tables(_db_engine), timeout=10.0)
+        await asyncio.wait_for(ensure_marketing_tables(_db_engine), timeout=10.0)
+        logger.info("✓ Sales + Marketing module DDL ensured")
+    except Exception as e:
+        logger.error(f"✗ Sales/Marketing DDL skipped/failed: {e}")
 
     try:
         # Start Kafka consumer for event processing
@@ -204,9 +218,12 @@ app.add_middleware(
 # Routes
 app.include_router(system_router, prefix="/api/v1/system", tags=["System"])
 app.include_router(auth_router, prefix="/api/v1/auth", tags=["Authentication"])
+app.include_router(rbac_router, prefix="/api/v1/rbac", tags=["AccessControl"])
 app.include_router(dashboard_router, prefix="/api/v1/dashboard", tags=["Dashboard"])
 app.include_router(talent_router, prefix="/api/v1/talent", tags=["TalentFlow"])
 app.include_router(finance_router, prefix="/api/v1/finance", tags=["FinanceFlow"])
+app.include_router(sales_router, prefix="/api/v1/sales", tags=["GrowthFlow"])
+app.include_router(marketing_router, prefix="/api/v1/marketing", tags=["MarketFlow"])
 app.include_router(workflow_router, prefix="/api/v1/workflows", tags=["Workflows"])
 app.include_router(omni_platform_router, prefix="/api/v1/omni", tags=["OmniPlatform"])
 app.include_router(omni_custom_router, prefix="/api/v1/omni", tags=["OmniPlatform"])

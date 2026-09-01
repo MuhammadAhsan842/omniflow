@@ -372,10 +372,66 @@ async def _finalize_run_after_dag_complete(
             tx_mgr.commit(patch["patch_id"])
 
     domains = list(state.results.keys())
-    summary = (
-        " | ".join(f"{d}={state.results[d].get('status')}" for d in domains)
-        or "no domain keys"
-    )
+    # Honest headline: count steps (the real trace unit), NOT domains.
+    # state.results is a domain→last-result map (≤5 entries) — counting it
+    # produced misleading headlines like "2 of 3 steps" when actually 3 of 7
+    # plan steps were in needs_review. The single source of truth is the
+    # per-step plan_results dict.
+    plan_results: Dict[str, Any] = getattr(state, "plan_results", {}) or {}
+    step_ids = list(plan_results.keys())
+    summary_pairs: List[str] = []
+    for d in domains:
+        st = state.results[d].get("status")
+        summary_pairs.append(f"{d}={st}")
+    # Append a per-step status block too — the source of truth.
+    if step_ids:
+        per_step = [
+            f"{sid}={plan_results.get(sid, {}).get('status', '?')}" for sid in step_ids
+        ]
+        summary = " | ".join(summary_pairs + per_step) if summary_pairs else " | ".join(per_step)
+    else:
+        summary = " | ".join(summary_pairs) or "no domain keys"
+    # Substantive review = a STEP that emitted business work AND landed in
+    # needs_review / pending_review. System steps (staging, interrupt, commit,
+    # planner) that succeed are not "needs review" noise.
+    NON_BUSINESS_TOOLS = {"planner", "staging", "interrupt", "commit"}
+    review_steps: List[str] = []
+    failed_steps: List[str] = []
+    plan_steps_meta = {s.get("id"): s for s in (getattr(state, "plan", []) or []) if isinstance(s, dict)}
+    for sid, res in plan_results.items():
+        if not isinstance(res, dict):
+            continue
+        status = str(res.get("status") or "")
+        meta = plan_steps_meta.get(sid) or {}
+        tool = str(meta.get("tool") or "")
+        if status == "failed":
+            failed_steps.append(sid)
+            continue
+        if status in ("needs_review", "pending_review") and tool not in NON_BUSINESS_TOOLS:
+            review_steps.append(sid)
+    used_stub = bool(getattr(state, "plan_used_offline_stub", False))
+    total_business_steps = sum(
+        1
+        for s in (getattr(state, "plan", []) or [])
+        if isinstance(s, dict) and str(s.get("tool")) not in NON_BUSINESS_TOOLS
+    ) or len(step_ids) or len(domains)
+    if failed_steps:
+        headline = (
+            f"✗ OmniFlow finished with {len(failed_steps)} failed step(s): "
+            f"{', '.join(failed_steps)}."
+        )
+    elif review_steps:
+        headline = (
+            f"⚠ OmniFlow finished — {len(review_steps)} of {total_business_steps} "
+            f"business step(s) need human review: {', '.join(review_steps)}."
+        )
+    elif used_stub:
+        headline = (
+            "✓ OmniFlow complete (offline stub — output not enriched with "
+            "live integrations)."
+        )
+    else:
+        headline = f"✓ OmniFlow complete — {total_business_steps} business step(s) clean."
     _emit_acp(
         state,
         ledger,
@@ -383,7 +439,7 @@ async def _finalize_run_after_dag_complete(
         sender="insight",
         receiver="user",
         msg_type="result",
-        content=f"✓ OmniFlow complete. {summary}",
+        content=f"{headline} {summary}",
         thought=f"Committed: {len([p for p in tx_mgr.patches if p['status']=='committed'])}",
     )
     state.done = True

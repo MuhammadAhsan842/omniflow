@@ -98,6 +98,14 @@ const ICON = {
       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
     </svg>
   ),
+  analytics: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="w-[15px] h-[15px]">
+      <path d="M3 3v18h18" />
+      <rect x="7" y="11" width="3" height="7" rx="1" />
+      <rect x="12.5" y="7" width="3" height="11" rx="1" />
+      <rect x="18" y="13" width="3" height="5" rx="1" />
+    </svg>
+  ),
 }
 
 const NAV_GROUPS: NavGroup[] = [
@@ -142,13 +150,14 @@ const NAV_GROUPS: NavGroup[] = [
         icon: ICON.market,
         moduleColor: '#a855f7',
       },
+      { id: 'analytics', label: 'Analytics', page: 'analytics', icon: ICON.analytics },
     ],
   },
   {
     label: 'Admin',
     items: [
       { id: 'rbac', label: 'Access Control', page: 'rbac', icon: ICON.rbac },
-      { id: 'integrations', label: 'Integrations', page: 'integrations', icon: ICON.integrations, badge: 'integrations' },
+      { id: 'integrations', label: 'Integrations', page: 'integrations', icon: ICON.integrations },
       { id: 'settings', label: 'Settings', page: 'settings', icon: ICON.settings },
     ],
   },
@@ -199,12 +208,12 @@ export const Sidebar: React.FC = () => {
           ? (cat as { summary?: { connected?: number; degraded?: number; off?: number; total?: number } }).summary
           : undefined
       if (sum && typeof sum.total === 'number') {
-        const c = typeof sum.connected === 'number' ? sum.connected : 0
-        setLiveBadges((b) => ({ ...b, integrations: `${c}/${sum.total}` }))
+        const off = typeof sum.off === 'number' ? sum.off : 0
+        setLiveBadges((b) => ({ ...b, integrations_warning: off === sum.total ? '!' : '' }))
         return
       }
       const crm = Array.isArray(healthJson?.crm_providers) ? healthJson.crm_providers.length : 0
-      setLiveBadges((b) => ({ ...b, integrations: crm > 0 ? `${crm} CRM` : '—' }))
+      setLiveBadges((b) => ({ ...b, integrations_warning: crm === 0 ? '!' : '' }))
     })
   }, [])
 
@@ -216,7 +225,7 @@ export const Sidebar: React.FC = () => {
       return n ? `${n} caps` : 'Live'
     }
     if (item.badge === 'ai') return 'AI'
-    if (item.badge === 'integrations') return liveBadges.integrations ?? null
+    if (item.badge === 'integrations') return liveBadges.integrations_warning ?? null
     const live = liveBadges[item.id]
     if (live && live !== '0') return live
     return null
@@ -270,7 +279,7 @@ export const Sidebar: React.FC = () => {
                     {item.moduleColor ? (
                       <span
                         className="nav-module-dot"
-                        style={{ background: item.moduleColor, boxShadow: `0 0 8px ${item.moduleColor}55` }}
+                        style={{ color: item.moduleColor, background: item.moduleColor, boxShadow: `0 0 8px ${item.moduleColor}66` }}
                       />
                     ) : (
                       <span className="text-current opacity-90 shrink-0">{item.icon}</span>
@@ -285,10 +294,10 @@ export const Sidebar: React.FC = () => {
         ))}
       </nav>
 
-      <div className="sidebar-footer-of relative z-[1]">
-        <div className="user-avatar-of">{user?.name?.substring(0, 2).toUpperCase() || 'AD'}</div>
+      <div className="sidebar-footer-of relative z-[1] rounded-[var(--radius-md)] mx-4 px-2 py-2">
+        <div className="user-avatar-of">{user?.name?.substring(0, 1).toUpperCase() || 'A'}</div>
         <div className="user-info-of">
-          <div className="user-name-of">{user?.name || 'Administrator'}</div>
+          <div className="user-name-of">{user?.name || 'admin'}</div>
           <div className="user-role-of">{user?.role || 'Super Admin'}</div>
         </div>
       </div>

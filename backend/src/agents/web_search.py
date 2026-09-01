@@ -14,7 +14,13 @@ from src.config import settings
 logger = logging.getLogger(__name__)
 
 try:
-    from duckduckgo_search import DDGS
+    # `duckduckgo_search` was renamed to `ddgs` (v9+); prefer the new package
+    # because the old one returns zero hits against DuckDuckGo's current
+    # anti-bot defenses. Fall back to the legacy name only for older installs.
+    try:
+        from ddgs import DDGS  # type: ignore[import-not-found]
+    except ImportError:
+        from duckduckgo_search import DDGS  # type: ignore[no-redef]
 
     _HAS_DDG = True
 except ImportError:

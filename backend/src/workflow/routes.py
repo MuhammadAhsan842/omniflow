@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Dict, Any
 
-from src.auth.deps import require_permission, get_current_user
+from src.auth.deps import require_user, get_current_user
 from src.auth.models import User
 from src.db.session import get_db
 from src.workflow.engine import WorkflowEngine
@@ -25,7 +25,7 @@ class WorkflowTriggerRequest(BaseModel):
 @router.get("/recent")
 async def list_recent_workflows(
     limit: int = 40,
-    current_user: User = Depends(require_permission("workflow:trigger:create")),
+    current_user: User = Depends(require_user("workflow:trigger:create")),
     db: AsyncSession = Depends(get_db),
 ):
     """Tenant-scoped classic workflows (Workflow table), newest first."""
@@ -59,7 +59,7 @@ async def list_recent_workflows(
 @router.post("/trigger")
 async def trigger_workflow(
     request: WorkflowTriggerRequest,
-    current_user: User = Depends(require_permission("workflow:trigger:create")),
+    current_user: User = Depends(require_user("workflow:trigger:create")),
     db: AsyncSession = Depends(get_db)
 ):
     """Trigger a new workflow."""
@@ -100,7 +100,7 @@ async def get_workflow_status(
 @router.post("/{workflow_id}/approve")
 async def approve_workflow(
     workflow_id: str,
-    current_user: User = Depends(require_permission("workflow:approval:approve")),
+    current_user: User = Depends(require_user("workflow:approval:approve")),
     db: AsyncSession = Depends(get_db)
 ):
     """Approve pending workflow."""
@@ -118,7 +118,7 @@ async def approve_workflow(
 async def reject_workflow(
     workflow_id: str,
     reason: str = "Rejected",
-    current_user: User = Depends(require_permission("workflow:approval:reject")),
+    current_user: User = Depends(require_user("workflow:approval:reject")),
     db: AsyncSession = Depends(get_db)
 ):
     """Reject pending workflow."""
