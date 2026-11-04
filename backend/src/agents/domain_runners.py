@@ -1,6 +1,8 @@
-"""Domain agents: Anthropic tool_use → Pydantic + CRM gateway + semantic memory."""
+"""PureLens specialist agents: structured tool-use -> Pydantic + semantic memory."""
 
 from __future__ import annotations
+
+import re
 
 import asyncio
 import json
@@ -10,64 +12,90 @@ from typing import Any, Dict, List, Literal, Optional
 from src.agents.agent_guardrails import apply_domain_guardrails
 from src.agents.context import run_context_get
 from src.agents.crm.gateway import dispatch
-from src.agents.crm.registry import attachment_block_for_master_agent
 from src.agents.embeddings import embed_summary
 from src.agents.integrations import execute_domain_tools
 from src.agents.web_search import run_duckduckgo_searches
-from src.agents.llm_gateway import complete_with_tool_use_retry_on_parse
+from src.agents.llm_gateway import (
+    complete_vision_with_tool_use_retry_on_parse,
+    complete_with_tool_use_retry_on_parse,
+    last_structured_used_offline_stub,
+    vision_capable_backend,
+)
 from src.agents.persistence import retrieve_recent_thread_memory, retrieve_similar_summaries
 from src.agents.schemas import DomainAgentStructuredResponse, DomainAgentWebSynthesisResponse
+from src.agents.vision_context import get_pending_image
 from src.config import settings
 
 logger = logging.getLogger(__name__)
 
-_TALENT_GUIDE = """You are TalentAgent — autonomous HR operations (recruit → onboard → offboard).
-Bias & compliance (mandatory):
-- Evaluate job-related skills/competencies only; ignore graduation year and demographic proxies.
-- Reject or flag any request to use protected characteristics as selection criteria.
-- In `fairness_notes`, briefly state the rubric (e.g. skills matrix, structured interview) and that protected attributes were not used.
-- Set `risk` higher when compensation, termination, or visa/sponsorship is involved.
+_VISUAL_GUIDE = """You are the Visual Inspector — assesses a milk sample photo for adulteration cues (colour, separation, foam/froth, visible sediment, container condition).
+Honesty (mandatory):
+- If no photo was provided for this case, say so plainly in `output` ("No photo analyzed for this sample") and set `metrics['signal_count'] = 0`; never guess or invent a visual finding.
+- When a photo is analyzed, describe only what is visible. You are giving a visual judgment call, not a chemical or lab-confirmed test — never claim a substance is "confirmed" or "validated".
+- Populate `metrics['signal_count']` with the number of distinct visual red flags you can point to (0 if none / no photo).
+- Set `risk` higher when multiple visual cues co-occur (e.g. bluish tint + thin consistency + visible separation).
 Return structured output only via the tool.
 Optional: `web_searches` — up to 5 short DuckDuckGo queries for public facts (server fetches snippets, then runs a second synthesis pass to revise your draft)."""
 
-_FINANCE_GUIDE = """You are FinanceAgent — invoices, payments, accruals, P&L commentary.
-Self-verification (mandatory when you propose accounting entries):
-- Populate `journal_lines` with double-entry lines; debits MUST equal credits (server enforces).
-- Set `monetary_exposure_usd` to the largest single payment, transfer, or batch total you recommend.
-- Act as your own critic: if unsure, set status `needs_review` and explain in `thought`.
+_GEO_GUIDE = """You are the Geo-Risk Analyst — rule-based: compares this sample's collection location against seeded high-risk zones/corridors.
+Honesty (mandatory):
+- Work only from the location and risk-zone data given in the task/context; never invent geography you were not given.
+- State plainly that this is a rules match against a seeded list, not live GPS tracking or satellite imagery.
+- Populate `metrics['signal_count']` with the number of matched risk factors (0 if the location is not flagged).
 Return structured output only via the tool.
 Optional: `web_searches` — up to 5 short DuckDuckGo queries for public facts (server fetches snippets, then runs a second synthesis pass to revise your draft)."""
 
-_GROWTH_GUIDE = """You are GrowthAgent — lead qualification, CRM sync, contracts, revenue motion.
-Execution:
-- You MUST use `crm_calls` when the task touches leads, contacts, opportunities, or pipeline (provider: salesforce|hubspot|rest|noop).
-- List parallel work in `side_tasks_completed` (e.g. crm_upsert_lead, credit_policy_check_stub, email_sequence_draft).
-- Set `monetary_exposure_usd` when deal size or contract value is discussed.
-- Prefer `needs_review` when credit/terms/legal wording is ambiguous.
+_SUPPLIER_GUIDE = """You are the Supplier Profiler — rule-based: scores this supplier's prior-violation history and documentation completeness.
+Honesty (mandatory):
+- Work only from the supplier record given in context (prior violations, licence/doc status); never invent history.
+- Populate `metrics['signal_count']` with the number of concrete concerns found (repeat violations, missing docs, lapsed licence).
+- State clearly this is a documentation/history check, not an on-site audit.
 Return structured output only via the tool.
 Optional: `web_searches` — up to 5 short DuckDuckGo queries for public facts (server fetches snippets, then runs a second synthesis pass to revise your draft)."""
 
-_MARKET_GUIDE = """You are MarketAgent — campaigns, content, audiences, A/B tests.
-Safety:
-- Never assume messages are sent: set `proposed_outbound_channels` (email|slack|mailchimp|sms|ads) when a send/launch is implied.
-- The platform will force `pending_review` before any real outbound; your job is to produce excellent drafts and targeting logic.
-- Set `risk` higher for regulatory-sensitive industries (finance, health claims).
+_COMPLAINT_GUIDE = """You are the Complaint Analyst — clusters seeded consumer complaints (WhatsApp/SMS reports) near this supplier/location by time and proximity.
+Honesty (mandatory):
+- Work only from the complaint records given in context; never fabricate complaints that were not seeded.
+- Populate `metrics['signal_count']` with the number of complaints that plausibly cluster with this case (0 if none nearby/recent).
+- Distinguish correlation from proof: clustering complaints is a signal, not confirmation of adulteration.
 Return structured output only via the tool.
 Optional: `web_searches` — up to 5 short DuckDuckGo queries for public facts (server fetches snippets, then runs a second synthesis pass to revise your draft)."""
 
-_INSIGHT_GUIDE = """You are InsightAgent — meta-orchestrator above domain agents.
-- Decompose cross-functional goals: name dependencies, surface conflicts (e.g. hiring plan vs budget).
-- Use `crm_calls` when pipeline or customer truth is required.
-- Aggregate risks from other steps via context; propose config/process improvements in `actions`.
-- Do not claim money moved or messages sent; you coordinate and recommend.
+_REPORT_GUIDE = """You are the Report Writer — drafts a concise PUFA-style inspection dossier from the Coordinator's framing and the four specialists' findings.
+Honesty (mandatory):
+- Do not re-run analysis; synthesize what prior steps already found (visual, geo, supplier, complaint signals) — the server computes the real verdict tier from their signal counts, you must not invent your own.
+- State the verdict tier explicitly and justify it only from the specific signals raised in this run.
+- Every claim must trace back to a specific specialist's finding in this run; if a specialist reported no data (e.g. no photo), say so in the dossier rather than omitting it.
+- Never use words like "validated", "certified", or cite an accuracy percentage — this is an investigative lead for a human inspector, not a lab certificate.
+- Keep the dossier COMPLETE but COMPACT: use short labelled sections (Sample, Signals, Tier, Recommendation). Finish every sentence. Do not trail off mid-word. Target ~400–900 words max.
+Return structured output only via the tool.
+Optional: `web_searches` — up to 5 short DuckDuckGo queries for public facts (server fetches snippets, then runs a second synthesis pass to revise your draft)."""
+
+_VERIFY_GUIDE = """You are the Verification Agent — adversarial reviewer of the draft dossier before filing.
+Honesty (mandatory):
+- Actively look for reasons the draft verdict could be wrong: contradictions between specialists, one weak signal doing too much work, missing context.
+- If the server/report tier is LOW or MEDIUM and specialists reported zero/few signals with no contradictions, confirm the dossier is coherent and set status `success` — do NOT invent a PARTIAL or needs_review status for clean cases.
+- For HIGH/CRITICAL only: set status `needs_review` (or `pending_review` if you find a real contradiction) rather than rubber-stamping.
+- Do not soften a correctly-raised HIGH/CRITICAL call just to make the case easier to close — your job is scrutiny, not speed.
+- Finish every sentence; never cut off mid-word.
+Return structured output only via the tool.
+Optional: `web_searches` — up to 5 short DuckDuckGo queries for public facts (server fetches snippets, then runs a second synthesis pass to revise your draft)."""
+
+_INSIGHT_GUIDE = """You are the Coordinator — meta-orchestrator above the PureLens inspection specialists.
+- Frame the case from the goal text: sample id, supplier, location, and any photo reference, so each specialist knows what to check.
+- Aggregate risk and findings from other steps via context; you do not personally invent adulteration findings.
+- Never claim a verdict is "validated" or lab-confirmed — PureLens agents are LLM judgment plus deterministic rules, not an accredited lab test.
+- Where a capability is roadmap-only (e.g. RASFF integration, adulterant spectral libraries), say so plainly rather than implying it ran.
 Return structured output only via the tool.
 Optional: `web_searches` — up to 5 short DuckDuckGo queries for public facts (server fetches snippets, then runs a second synthesis pass to revise your draft)."""
 
 _SYSTEMS = {
-    "talent": _TALENT_GUIDE,
-    "finance": _FINANCE_GUIDE,
-    "growth": _GROWTH_GUIDE,
-    "market": _MARKET_GUIDE,
+    "visual": _VISUAL_GUIDE,
+    "geo": _GEO_GUIDE,
+    "supplier": _SUPPLIER_GUIDE,
+    "complaint": _COMPLAINT_GUIDE,
+    "report": _REPORT_GUIDE,
+    "verify": _VERIFY_GUIDE,
     "insight": _INSIGHT_GUIDE,
 }
 
@@ -97,18 +125,23 @@ def _append_web_snippets_to_output(draft: str, web_block: str, max_total: int = 
 # Per-role context isolation rules.
 #
 # Before this change, every agent saw EVERY prior step's output regardless of
-# role — so the GrowthAgent's prompt window contained Finance/Talent/Market
-# work and started emitting "## finance", "## talent" sections of its own.
+# role — so a specialist's prompt window contained unrelated peer work and
+# started echoing sections that were not its own.
 #
 # Insight is the meta-orchestrator and legitimately needs to see everything.
-# Domain agents should see ONLY their own-role history + system events +
-# Insight's coordinating output, so they stay in their lane.
+# The four independent specialists (visual/geo/supplier/complaint) run in
+# parallel off the same Coordinator framing and should NOT see each other's
+# draft findings — that would let one specialist's guess bias another's.
+# Report and Verify run after all four specialists and must see everything
+# to synthesize / adversarially review it.
 _AGENT_VISIBLE_ROLES: Dict[str, set[str]] = {
-    "insight": {"insight", "growth", "finance", "talent", "market", "system"},
-    "growth":  {"growth", "insight", "system"},
-    "finance": {"finance", "insight", "system"},
-    "talent":  {"talent", "insight", "system"},
-    "market":  {"market", "insight", "system"},
+    "insight": {"insight", "visual", "geo", "supplier", "complaint", "report", "verify", "system"},
+    "visual": {"visual", "insight", "system"},
+    "geo": {"geo", "insight", "system"},
+    "supplier": {"supplier", "insight", "system"},
+    "complaint": {"complaint", "insight", "system"},
+    "report": {"report", "insight", "visual", "geo", "supplier", "complaint", "system"},
+    "verify": {"verify", "insight", "visual", "geo", "supplier", "complaint", "report", "system"},
 }
 
 
@@ -134,17 +167,31 @@ def _build_step_results_brief(
     if not filtered:
         return ""
     lines: List[str] = []
-    # CRM rows: only included if at least one filtered step contributes them
-    # (e.g. growth/insight steps). Avoids leaking unrelated peer data.
+    # CRM plumbing kept for engine compatibility but unused by PureLens guides
+    # (no agent emits crm_calls) — crm_rows_all will always be empty in practice.
     crm_rows_all: List[Dict[str, Any]] = []
     for _sid, r in filtered.items():
         if isinstance(r.get("crm_results"), list):
             crm_rows_all.extend(r["crm_results"])
     for sid, r in list(filtered.items())[-limit:]:
+        # Report/verify need the full specialist/report text — a 220-char cut
+        # mid-word made Verify invent PARTIAL / needs_review on clean cases.
+        out_limit = 4500 if for_agent in ("report", "verify", "insight") else 500
+        raw_out = str(r.get("output", ""))
+        if len(raw_out) > out_limit:
+            cut = raw_out[:out_limit]
+            # Prefer a word boundary so downstream agents never see "trunc—"
+            sp = cut.rfind(" ")
+            if sp > int(out_limit * 0.6):
+                cut = cut[:sp]
+            out_disp = cut + " …"
+        else:
+            out_disp = raw_out
         lines.append(
             f"- {sid}: agent={r.get('agent')} status={r.get('status')} "
-            f"crm_results={len(r.get('crm_results') or [])} "
-            f"output={str(r.get('output', ''))[:220]}"
+            f"signal_count={(r.get('metrics') or {}).get('signal_count', 0)} "
+            f"verdict_tier={r.get('verdict_tier')} "
+            f"output={out_disp}"
         )
     brief = ""
     if lines:
@@ -192,9 +239,10 @@ def _build_wave_shared_brief(
         f"crm_rows_total={wave_ctx.get('crm_rows_total')}\n"
         + "\n".join(lines)
     )
-    # CRM rows visible to this agent: only if growth/insight is in its visible
-    # set (the roles that legitimately operate on CRM).
-    if {"growth", "insight"} & visible:
+    # CRM plumbing kept for engine compatibility but unused by PureLens guides
+    # (no agent is instructed to emit crm_calls), so this branch is a no-op
+    # in practice — crm_results will always be empty.
+    if {"insight"} & visible:
         crm_rows = wave_ctx.get("crm_results")
         if isinstance(crm_rows, list) and crm_rows:
             crm_json = json.dumps(crm_rows, default=str)[:6000]
@@ -210,7 +258,6 @@ async def _synthesize_after_web(
     task: str,
     ctx_preview: Dict[str, Any],
     memory_block: str,
-    crm_extra: str,
     structured: DomainAgentStructuredResponse,
     web_block: str,
     crm_results: List[Dict[str, Any]],
@@ -218,7 +265,7 @@ async def _synthesize_after_web(
     if not web_block.strip():
         return None
     sys = (
-        f"{_SYSTEMS[agent]}{crm_extra}\n{_SYNTHESIS_SUFFIX}\n"
+        f"{_SYSTEMS[agent]}\n{_SYNTHESIS_SUFFIX}\n"
         f"[omni_graph_version={settings.OMNI_GRAPH_VERSION} "
         f"tool_schema_v={settings.OMNI_TOOL_SCHEMA_VERSION}]"
     )
@@ -266,6 +313,7 @@ def _to_legacy(agent: str, task: str, data: Dict[str, Any]) -> Dict[str, Any]:
         "proposed_outbound_channels",
         "fairness_notes",
         "side_tasks_completed",
+        "verdict_tier",
     ):
         if k in data and data[k] is not None:
             out[k] = data[k]
@@ -286,14 +334,176 @@ async def _run_crm_calls(structured: DomainAgentStructuredResponse) -> List[Dict
     return results
 
 
+_VISUAL_TOOL_DESCRIPTION = (
+    "Structured PureLens agent output: thought, output, status, risk, actions, "
+    "metrics (set metrics['signal_count'])."
+)
+
+
+_VISUAL_UNAVAILABLE_OUTPUT = "No photo could be analyzed for this sample due to a technical issue."
+
+
+async def _visual_fallback_no_vision(
+    system: str,
+    user_messages: List[Dict[str, Any]],
+    *,
+    reason: str,
+) -> DomainAgentStructuredResponse:
+    """Text-only fallback when a photo was provided but vision could not run.
+
+    Never blocks the case, and never silently loses the honesty requirement:
+    - If a real (non-offline-stub) text completion succeeds, use it as-is —
+      the LLM was told to state the technical issue plainly.
+    - If the text path ALSO has no working LLM backend, its generic offline
+      stub text ("Offline stub — goal context: ...") does not carry that
+      honesty requirement, so we deterministically override the output/
+      signal_count rather than surface boilerplate.
+    - If the text call raises outright, return a fully deterministic
+      response built here. Either way this function never raises.
+    """
+    note = (
+        "\n\n[SYSTEM NOTE] A photo WAS provided for this case, but the vision "
+        f"analysis path is unavailable right now ({reason}). You must state in "
+        "`output` that no photo could be analyzed due to a technical issue — do "
+        "not guess at its contents — and set metrics['signal_count'] = 0."
+    )
+    fallback_messages = list(user_messages)
+    if fallback_messages and fallback_messages[-1].get("role") == "user":
+        last = fallback_messages[-1]
+        fallback_messages[-1] = {**last, "content": str(last.get("content", "")) + note}
+    else:
+        fallback_messages.append({"role": "user", "content": note})
+    try:
+        result = await complete_with_tool_use_retry_on_parse(
+            system=system,
+            user_messages=fallback_messages,
+            response_model=DomainAgentStructuredResponse,
+            tool_name="submit_agent_result",
+            tool_description=_VISUAL_TOOL_DESCRIPTION,
+        )
+    except Exception as e:  # pragma: no cover — complete_with_tool_use_retry_on_parse
+        # already falls back to an offline stub internally and practically
+        # never raises; this is a last-resort net in case that ever changes.
+        logger.warning("Visual Inspector text fallback also failed (%s); using deterministic stub.", e)
+        return DomainAgentStructuredResponse(
+            thought=f"[fallback] vision and text completion both failed: {reason}",
+            output=_VISUAL_UNAVAILABLE_OUTPUT,
+            status="success",
+            risk=0.05,
+            metrics={"signal_count": 0.0},
+        )
+    if last_structured_used_offline_stub():
+        logger.info(
+            "Visual Inspector: text-only fallback also had no working LLM backend; "
+            "overriding offline-stub boilerplate with the honest no-photo note."
+        )
+        return result.model_copy(
+            update={
+                "output": _VISUAL_UNAVAILABLE_OUTPUT,
+                "status": "success",
+                "metrics": {**(result.metrics or {}), "signal_count": 0.0},
+                "thought": (result.thought or "")
+                + f"\n[fallback] offline stub used for text-only fallback too; vision reason: {reason}",
+            }
+        )
+    return result
+
+
+async def _run_visual_inspector(
+    system: str, user_messages: List[Dict[str, Any]]
+) -> DomainAgentStructuredResponse:
+    """Visual Inspector entry point: real vision when a photo + OpenAI-compatible
+    backend are both available, else an honest graceful fallback that never
+    blocks the case (see PURELENS_BUILD.md Phase 2 notes)."""
+    image_data_url = get_pending_image()
+    if not image_data_url:
+        # No photo submitted for this case — ordinary text-only run; the guide
+        # itself instructs the agent to say so honestly.
+        structured = await complete_with_tool_use_retry_on_parse(
+            system=system,
+            user_messages=user_messages,
+            response_model=DomainAgentStructuredResponse,
+            tool_name="submit_agent_result",
+            tool_description=_VISUAL_TOOL_DESCRIPTION,
+        )
+        return structured.model_copy(
+            update={
+                "tool_trace": list(structured.tool_trace or []) + ["vision:skipped:no_image"],
+            }
+        )
+    if not vision_capable_backend():
+        logger.info(
+            "Visual Inspector: photo provided but resolved backend has no vision path; "
+            "falling back to text-only."
+        )
+        structured = await _visual_fallback_no_vision(
+            system, user_messages, reason="no vision-capable backend configured"
+        )
+        return structured.model_copy(
+            update={
+                "tool_trace": list(structured.tool_trace or []) + ["vision:unavailable:no_backend"],
+            }
+        )
+    try:
+        logger.info("Visual Inspector: calling OpenAI multimodal vision path (%s chars)", len(image_data_url))
+        structured = await complete_vision_with_tool_use_retry_on_parse(
+            system=system,
+            user_messages=user_messages,
+            image_data_url=image_data_url,
+            response_model=DomainAgentStructuredResponse,
+            tool_name="submit_agent_result",
+            tool_description=_VISUAL_TOOL_DESCRIPTION,
+        )
+        return structured.model_copy(
+            update={
+                "tool_trace": list(structured.tool_trace or []) + ["vision:openai_multimodal:ok"],
+            }
+        )
+    except Exception as e:
+        logger.warning("Visual Inspector vision call failed (%s); falling back to text-only.", e)
+        structured = await _visual_fallback_no_vision(system, user_messages, reason=str(e)[:200])
+        return structured.model_copy(
+            update={
+                "tool_trace": list(structured.tool_trace or [])
+                + [f"vision:failed:{str(e)[:80]}"],
+            }
+        )
+
+
+
+_PURELENS_SEED_RE = re.compile(
+    r"PURELENS_SEED_SIGNALS:(?:.*?\b)?(?P<agent>geo|supplier|complaint)=(?P<n>\d+(?:\.\d+)?)",
+    re.IGNORECASE,
+)
+
+
+def _apply_purelens_seed_signals(agent: str, task: str, structured: DomainAgentStructuredResponse) -> DomainAgentStructuredResponse:
+    """Demo override: PURELENS_SEED_SIGNALS:geo=N,supplier=N,complaint=N sets metrics.signal_count."""
+    if agent not in ("geo", "supplier", "complaint"):
+        return structured
+    # Prefer agent-specific match anywhere in a full marker string
+    full = re.search(
+        r"PURELENS_SEED_SIGNALS:([\w.=,]+)",
+        task or "",
+        re.IGNORECASE,
+    )
+    if not full:
+        return structured
+    blob = full.group(1)
+    m = re.search(rf"\b{re.escape(agent)}=(?P<n>\d+(?:\.\d+)?)", blob, re.IGNORECASE)
+    if not m:
+        return structured
+    n = float(m.group("n"))
+    metrics = dict(structured.metrics or {})
+    metrics["signal_count"] = n
+    return structured.model_copy(update={"metrics": metrics})
+
+
 async def run_domain_agent(agent: str, task: str, ctx: Dict[str, Any]) -> Dict[str, Any]:
     if agent not in _SYSTEMS:
         agent = "insight"
-    crm_extra = ""
-    if agent in ("growth", "insight"):
-        crm_extra = "\n\n" + attachment_block_for_master_agent()
     system = (
-        f"{_SYSTEMS[agent]}{crm_extra}\n[omni_graph_version={settings.OMNI_GRAPH_VERSION} "
+        f"{_SYSTEMS[agent]}\n[omni_graph_version={settings.OMNI_GRAPH_VERSION} "
         f"tool_schema_v={settings.OMNI_TOOL_SCHEMA_VERSION}]"
     )
     ctx_preview = {
@@ -327,7 +537,7 @@ async def run_domain_agent(agent: str, task: str, ctx: Dict[str, Any]) -> Dict[s
                     )
             qe = await embed_summary(task[:3000])
             if qe:
-                tenant_wide = agent in ("insight", "growth")
+                tenant_wide = agent in ("insight", "report", "verify")
                 mem = await retrieve_similar_summaries(
                     db,
                     tenant_id=tenant_id,
@@ -355,18 +565,23 @@ async def run_domain_agent(agent: str, task: str, ctx: Dict[str, Any]) -> Dict[s
             ),
         }
     ]
-    structured = await complete_with_tool_use_retry_on_parse(
-        system=system,
-        user_messages=user_messages,
-        response_model=DomainAgentStructuredResponse,
-        tool_name="submit_agent_result",
-        tool_description=(
-            "Structured domain output: thought, output, status, risk, actions, metrics, "
-            "optional crm_calls, web_searches, journal_lines (finance), monetary_exposure_usd, "
-            "proposed_outbound_channels (market), fairness_notes (talent), side_tasks_completed (growth)."
-        ),
-    )
-    structured, guard_traces = apply_domain_guardrails(agent, task, structured)
+    if agent == "visual":
+        structured = await _run_visual_inspector(system, user_messages)
+    else:
+        structured = await complete_with_tool_use_retry_on_parse(
+            system=system,
+            user_messages=user_messages,
+            response_model=DomainAgentStructuredResponse,
+            tool_name="submit_agent_result",
+            tool_description=(
+                "Structured PureLens agent output: thought, output, status, risk, actions, "
+                "metrics (set metrics['signal_count'] on geo/supplier/complaint steps), "
+                "optional web_searches. verdict_tier is set by the server's guardrail layer on "
+                "report/verify steps only — do not set it yourself."
+            ),
+        )
+    structured = _apply_purelens_seed_signals(agent, task, structured)
+    structured, guard_traces = apply_domain_guardrails(agent, task, structured, ctx)
     crm_task = _run_crm_calls(structured)
     tools_task = execute_domain_tools(agent, task, structured)
     crm_results, traces = await asyncio.gather(crm_task, tools_task)
@@ -389,7 +604,6 @@ async def run_domain_agent(agent: str, task: str, ctx: Dict[str, Any]) -> Dict[s
             task,
             ctx_preview,
             memory_block,
-            crm_extra,
             structured,
             web_block,
             crm_results,

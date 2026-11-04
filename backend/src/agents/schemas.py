@@ -26,9 +26,11 @@ class PlanStep(BaseModel):
 
     id: str = Field(..., min_length=1, description="Stable step id, e.g. s1")
     description: str = Field(..., min_length=1)
-    agent: Literal["talent", "finance", "growth", "market", "insight", "system"] = Field(
+    agent: Literal[
+        "visual", "geo", "supplier", "complaint", "report", "verify", "insight", "system"
+    ] = Field(
         ...,
-        description="Owning domain agent or system for gates",
+        description="Owning PureLens specialist agent or system for gates",
     )
     tool: str = Field(
         default="executor",
@@ -54,7 +56,7 @@ class PlanStep(BaseModel):
     @field_validator("secondary_agents")
     @classmethod
     def secondary_agents_domain_only(cls, v: List[str]) -> List[str]:
-        allowed = {"talent", "finance", "growth", "market", "insight"}
+        allowed = {"visual", "geo", "supplier", "complaint", "report", "verify", "insight"}
         out: List[str] = []
         for a in v:
             if a not in allowed:
@@ -144,6 +146,14 @@ class DomainAgentStructuredResponse(BaseModel):
         default_factory=list,
         max_length=16,
         description="Growth: parallel checks narrated (e.g. crm_lead_sync, credit_stub, email_template).",
+    )
+    verdict_tier: Optional[Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]] = Field(
+        None,
+        description=(
+            "PureLens case-level verdict tier. Set deterministically by "
+            "agent_guardrails.py on report/verify steps from aggregated "
+            "specialist signal counts — agents must not set this themselves."
+        ),
     )
 
     @field_validator("web_searches", mode="before")

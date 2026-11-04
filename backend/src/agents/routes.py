@@ -48,10 +48,64 @@ from src.agents.persistence import (
 from src.agents.redis_control import idempotency_get, idempotency_set, rate_limit_allow
 from src.agents.schemas import AgentOutcomeWebhook
 from src.agents.security_webhook import verify_webhook_signature
+from src.agents.vision_context import reset_pending_image, set_pending_image
 from src.config import settings
 from src.db.session import get_db
 
 router = APIRouter()
+
+_IMAGE_DATA_URL_PREFIXES = ("data:image/",)
+
+
+def _validate_image_data_url(value: str | None) -> str | None:
+    """Accept only inline data:image/...;base64,... URIs (reject remote URLs / SSRF)."""
+    if value is None:
+        return None
+    raw = value.strip()
+    if not raw:
+        return None
+    lower = raw.lower()
+    if lower.startswith("http://") or lower.startswith("https://") or lower.startswith("//"):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="image_data_url must be an inline data:image URI, not a remote URL",
+        )
+    if not any(lower.startswith(p) for p in _IMAGE_DATA_URL_PREFIXES):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="image_data_url must start with data:image/",
+        )
+    if ";base64," not in lower:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="image_data_url must be a base64 data URI (data:image/...;base64,...)",
+        )
+    if len(raw) > 6_000_000:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            detail="image_data_url exceeds size limit",
+        )
+    return raw
+
+
+def _lift_verdict_tier(result: Dict[str, Any]) -> Dict[str, Any]:
+    """Copy guardrail verdict_tier from plan/step results onto the API response."""
+    if not isinstance(result, dict):
+        return result
+    if result.get("verdict_tier"):
+        return result
+    tier = None
+    plan_results = result.get("plan_results") or result.get("results") or {}
+    if isinstance(plan_results, dict):
+        for res in plan_results.values():
+            if isinstance(res, dict) and res.get("verdict_tier"):
+                tier = res["verdict_tier"]
+                # Prefer CRITICAL > HIGH > MEDIUM > LOW if multiple
+                if tier == "CRITICAL":
+                    break
+    if tier:
+        result = {**result, "verdict_tier": tier}
+    return result
 
 
 @router.get("/status")
@@ -180,6 +234,10 @@ async def crm_capabilities(
 class OmniFlowRunRequest(BaseModel):
     goal: str = Field(..., min_length=1)
     thread_id: str | None = Field(None, description="Thread / correlation id")
+    image_data_url: str | None = Field(
+        None,
+        description="Optional milk-sample photo as data:image/...;base64,... URI",
+    )
 
 
 class RedactRequest(BaseModel):
@@ -286,13 +344,15 @@ async def resolve_interrupt(
     db: AsyncSession = Depends(get_db),
 ) -> Dict[str, Any]:
     """Approve or reject a paused DAG; on approve, execution continues until done or next gate."""
-    return await resume_omniflow_async(
-        interrupt_id,
-        body.approved,
-        db=db,
-        tenant_id=current_user["tenant_id"],
-        user_id=current_user["user_id"],
-        resolution_note=body.note,
+    return _lift_verdict_tier(
+        await resume_omniflow_async(
+            interrupt_id,
+            body.approved,
+            db=db,
+            tenant_id=current_user["tenant_id"],
+            user_id=current_user["user_id"],
+            resolution_note=body.note,
+        )
     )
 
 
@@ -315,6 +375,8 @@ async def omniflow_run(
         cached = idempotency_get(tenant_id, idempotency_key)
         if cached is not None:
             return cached
+    image_data_url = _validate_image_data_url(body.image_data_url)
+    img_token = set_pending_image(image_data_url)
     try:
         result = await run_omniflow_async(
             body.goal,
@@ -323,6 +385,7 @@ async def omniflow_run(
             tenant_id=tenant_id,
             user_id=user_id,
         )
+        result = _lift_verdict_tier(result)
     except IntegrityError as e:
         await db.rollback()
         detail = str(e).lower()
@@ -339,6 +402,7 @@ async def omniflow_run(
             detail="Database transaction error (rolled back)",
         ) from e
     finally:
+        reset_pending_image(img_token)
         # Keep pooled connections clean after any run path (including swallowed internal errors).
         try:
             if db.in_transaction():
@@ -419,6 +483,8 @@ async def omniflow_run_stream(
                 "goal_preview": body.goal[:300],
             }
         )
+        image_data_url = _validate_image_data_url(body.image_data_url)
+        img_token = set_pending_image(image_data_url)
         try:
             result = await run_omniflow_async(
                 body.goal,
@@ -427,6 +493,7 @@ async def omniflow_run_stream(
                 tenant_id=tenant_id,
                 user_id=user_id,
             )
+            result = _lift_verdict_tier(result)
         except Exception as e:  # noqa: BLE001 — terminal event mirrors any failure
             _logger.exception("omniflow_run_stream orchestration failed")
             await emitter(
@@ -443,8 +510,11 @@ async def omniflow_run_stream(
                     await db.rollback()
             except Exception:
                 pass
+            reset_pending_image(img_token)
             reset_run_event_emitter(token)
             return
+        finally:
+            reset_pending_image(img_token)
 
         # Translate the final result into a terminal event.
         if result.get("pending_interrupt"):

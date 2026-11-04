@@ -18,6 +18,7 @@ from src.modules.talent.routes import router as talent_router
 from src.modules.finance.routes import router as finance_router
 from src.modules.sales.routes import router as sales_router
 from src.modules.marketing.routes import router as marketing_router
+from src.modules.purelens.routes import router as purelens_router
 from src.workflow.routes import router as workflow_router
 from src.workflow.omni_routes import router as omni_platform_router
 from src.workflow.process_intel_routes import router as process_intel_router
@@ -109,7 +110,10 @@ async def lifespan(app: FastAPI):
 
         await asyncio.wait_for(ensure_sales_tables(_db_engine), timeout=10.0)
         await asyncio.wait_for(ensure_marketing_tables(_db_engine), timeout=10.0)
-        logger.info("✓ Sales + Marketing module DDL ensured")
+        from src.modules.purelens.service import ensure_purelens_tables
+
+        await asyncio.wait_for(ensure_purelens_tables(_db_engine), timeout=10.0)
+        logger.info("✓ Sales + Marketing + PureLens module DDL ensured")
     except Exception as e:
         logger.error(f"✗ Sales/Marketing DDL skipped/failed: {e}")
 
@@ -224,6 +228,7 @@ app.include_router(talent_router, prefix="/api/v1/talent", tags=["TalentFlow"])
 app.include_router(finance_router, prefix="/api/v1/finance", tags=["FinanceFlow"])
 app.include_router(sales_router, prefix="/api/v1/sales", tags=["GrowthFlow"])
 app.include_router(marketing_router, prefix="/api/v1/marketing", tags=["MarketFlow"])
+app.include_router(purelens_router, prefix="/api/v1/purelens", tags=["PureLens"])
 app.include_router(workflow_router, prefix="/api/v1/workflows", tags=["Workflows"])
 app.include_router(omni_platform_router, prefix="/api/v1/omni", tags=["OmniPlatform"])
 app.include_router(omni_custom_router, prefix="/api/v1/omni", tags=["OmniPlatform"])

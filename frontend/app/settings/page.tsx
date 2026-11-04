@@ -3,142 +3,122 @@
 import React from 'react'
 import { AppLayout } from '@/components/Layout'
 import { Card, Badge, Button } from '@/components/UIComponents'
-
-const LAST_AUDIT_ISO = '2026-03-15'
+import { useNotification } from '@/hooks/useNotification'
 
 export default function SettingsPage() {
+  const { notify } = useNotification()
+
   return (
     <AppLayout>
       <div className="mb-[22px] flex items-start justify-between flex-wrap gap-[12px]">
         <div>
-          <h2 className="text-[19px] font-[700] text-txt-primary mb-[3px]">System Settings</h2>
-          <p className="text-[12px] text-txt-secondary">Platform configuration and administration</p>
+          <h2 className="text-[19px] font-[700] text-txt-primary mb-[3px]">Settings</h2>
+          <p className="text-[12px] text-txt-secondary">
+            Read-only demo configuration for the PureLens regulator console
+          </p>
         </div>
-        <Button variant="primary">Save Changes</Button>
+        <Button
+          variant="primary"
+          onClick={() =>
+            notify(
+              'PureLens',
+              'Demo settings are read-only — no changes were saved.',
+              'info',
+            )
+          }
+        >
+          Save Changes
+        </Button>
       </div>
 
       <div className="g-auto">
-        <Card title="General">
+        <Card title="Organization">
           <div className="info-rows">
             <div className="info-row">
               <div className="info-key">Organization</div>
-              <div className="info-val">OmniFlow Demo Corp</div>
+              <div className="info-val">Mauritius Food Safety Authority (demo)</div>
             </div>
             <div className="info-row">
-              <div className="info-key">Plan</div>
+              <div className="info-key">Product</div>
               <div className="info-val">
-                <Badge variant="blue">Enterprise</Badge>
+                <Badge variant="blue">PureLens</Badge>
               </div>
             </div>
             <div className="info-row">
               <div className="info-key">Timezone</div>
-              <div className="info-val">UTC−5 (Eastern)</div>
+              <div className="info-val">Indian/Mauritius (UTC+4)</div>
             </div>
             <div className="info-row">
               <div className="info-key">Language</div>
-              <div className="info-val">English (US)</div>
-            </div>
-            <div className="info-row">
-              <div className="info-key">Data Region</div>
-              <div className="info-val">US-East</div>
+              <div className="info-val">English</div>
             </div>
           </div>
         </Card>
 
         <Card
-          title="AI agent configuration"
-          subtitle="Defaults follow server environment (LLM keys, model routing). Tenant overrides are planned; operators use env + OpenAPI /system/status."
+          title="Inspection agents"
+          subtitle="LLM judgment + deterministic rules. Not a lab instrument."
         >
           <div className="info-rows">
             <div className="info-row">
-              <div className="info-key">Orchestration</div>
-              <div className="info-val">
-                <Badge variant="blue">Planner + tool gateway</Badge>
+              <div className="info-key">Pipeline</div>
+              <div className="info-val text-[12px]">
+                insight → visual / geo / supplier / complaint → report → verify
               </div>
             </div>
             <div className="info-row">
-              <div className="info-key">Default temperature</div>
-              <div className="info-val font-mono text-[12px]">0.2 (deterministic ops)</div>
-            </div>
-            <div className="info-row">
-              <div className="info-key">Max tool rounds</div>
-              <div className="info-val font-mono text-[12px]">Per planner budget</div>
+              <div className="info-key">Vision</div>
+              <div className="info-val">
+                <Badge variant="green">OpenAI multimodal when configured</Badge>
+              </div>
             </div>
             <div className="info-row">
               <div className="info-key">Human-in-the-loop</div>
               <div className="info-val">
-                <Badge variant="green">Approval gates on sensitive writes</Badge>
+                <Badge variant="green">Pauses on final HIGH / CRITICAL tier</Badge>
               </div>
             </div>
             <div className="info-row">
               <div className="info-key">Audit trail</div>
               <div className="info-val text-[12px] text-txt-secondary">
-                Activity feed + workflow history (tenant-scoped)
+                Per-step outputs retained on each inspection run
               </div>
             </div>
           </div>
         </Card>
 
-        <Card title="Security">
+        <Card title="Roles (demo)">
           <div className="info-rows">
             <div className="info-row">
-              <div className="info-key">MFA</div>
-              <div className="info-val">
-                <Badge variant="green">Enforced</Badge>
-              </div>
+              <div className="info-key">Inspector</div>
+              <div className="info-val">Run inspections, approve / reject HITL gates</div>
             </div>
             <div className="info-row">
-              <div className="info-key">SSO</div>
-              <div className="info-val">
-                <Badge variant="green">SAML Active</Badge>
-              </div>
+              <div className="info-key">Supervisor</div>
+              <div className="info-val text-txt-muted">Roadmap / Phase 2</div>
             </div>
             <div className="info-row">
-              <div className="info-key">Encryption</div>
-              <div className="info-val">
-                <Badge variant="green">AES-256</Badge>
-              </div>
-            </div>
-            <div className="info-row">
-              <div className="info-key">Session Timeout</div>
-              <div className="info-val">30 minutes</div>
-            </div>
-            <div className="info-row">
-              <div className="info-key">API Key Rotation</div>
-              <div className="info-val">Every 90 days</div>
+              <div className="info-key">Viewer</div>
+              <div className="info-val text-txt-muted">Roadmap / Phase 2</div>
             </div>
           </div>
         </Card>
 
-        <Card title="Compliance">
+        <Card title="Honesty notes">
           <div className="info-rows">
             <div className="info-row">
-              <div className="info-key">SOC 2 Type II</div>
-              <div className="info-val">
-                <Badge variant="green">Active</Badge>
-              </div>
+              <div className="info-key">Lab confirmation</div>
+              <div className="info-val">Not claimed — investigative lead only</div>
             </div>
             <div className="info-row">
-              <div className="info-key">GDPR</div>
-              <div className="info-val">
-                <Badge variant="green">Compliant</Badge>
-              </div>
+              <div className="info-key">Accuracy %</div>
+              <div className="info-val">Not displayed (no fabricated stats)</div>
             </div>
             <div className="info-row">
-              <div className="info-key">HIPAA</div>
-              <div className="info-val">
-                <Badge variant="green">Available</Badge>
+              <div className="info-key">Roadmap</div>
+              <div className="info-val text-[12px]">
+                RASFF, spectral libraries, lab calibration — labelled Phase 2 only
               </div>
-            </div>
-            <div className="info-row">
-              <div className="info-key">ISO 27001</div>
-              <div className="info-val">
-                <Badge variant="amber">In Progress</Badge>
-              </div>
-            </div>
-            <div className="info-row">
-              <div className="info-key">Last audit</div>
-              <div className="info-val font-mono text-[12px] text-txt-primary">{LAST_AUDIT_ISO}</div>
             </div>
           </div>
         </Card>

@@ -82,8 +82,8 @@ export default function LoginPage() {
     try {
       const data = await apiClient.login(email, password)
 
-      Cookie.set('access_token', data.access_token, { expires: 7 })
-      Cookie.set('refresh_token', data.refresh_token, { expires: 7 })
+      Cookie.set('access_token', data.access_token, { expires: 7, path: '/' })
+      Cookie.set('refresh_token', data.refresh_token, { expires: 7, path: '/' })
 
       setUser({
         id: data.user.id,
@@ -98,7 +98,7 @@ export default function LoginPage() {
 
       notify('Authentication Success', `Access granted. Welcome back, ${data.user.name}!`, 'success', 2000)
 
-      setTimeout(() => { router.push('/dashboard') }, 500)
+      setTimeout(() => { router.push('/cases') }, 500)
     } catch (err: any) {
       console.error('Login error:', err)
       const errorMessage = err.response?.data?.detail || err.response?.data?.message || 'Identity verification failed.'
@@ -129,8 +129,8 @@ export default function LoginPage() {
               <circle cx="8" cy="8" r="2" fill="white" />
             </svg>
           </div>
-          <h1 className="login-wordmark">OmniFlow</h1>
-          <p className="login-subtitle">UNIFIED AUTOMATION PLATFORM</p>
+          <h1 className="login-wordmark">PureLens</h1>
+          <p className="login-subtitle">MILK INSPECTION CONSOLE</p>
         </div>
 
         {/* Form */}
@@ -232,7 +232,7 @@ export default function LoginPage() {
           <span className="login-footer-sep">|</span>
           <LockIcon /> Encrypted Connection
           <span className="login-footer-sep">|</span>
-          &copy; 2026 OmniFlow
+          &copy; 2026 PureLens
         </p>
       </div>
     </div>

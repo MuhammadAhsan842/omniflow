@@ -15,8 +15,8 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'OmniFlow - Unified Business Automation Platform',
-  description: 'Enterprise automation powered by AI',
+  title: 'PureLens — Milk adulteration inspection',
+  description: 'AI-assisted milk sample inspection for regulators',
 }
 
 export default function RootLayout({

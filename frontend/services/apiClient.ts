@@ -31,10 +31,11 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response) => response,
       (error: AxiosError) => {
-        if (error.response?.status === 401) {
-          Cookie.remove('access_token')
-          Cookie.remove('refresh_token')
-          if (typeof window !== 'undefined') {
+        if (error.response?.status === 401 && typeof window !== 'undefined') {
+          const path = window.location.pathname || ''
+          if (!path.startsWith('/login')) {
+            Cookie.remove('access_token', { path: '/' })
+            Cookie.remove('refresh_token', { path: '/' })
             window.location.href = '/login'
           }
         }
@@ -406,13 +407,21 @@ class ApiClient {
     return response.data
   }
 
-  async omniflowRun(goal: string, threadId?: string) {
-    const response = await this.client.post('/agents/run', { goal, thread_id: threadId })
+  async omniflowRun(goal: string, threadId?: string, imageDataUrl?: string | null) {
+    const response = await this.client.post('/agents/run', {
+      goal,
+      thread_id: threadId,
+      ...(imageDataUrl ? { image_data_url: imageDataUrl } : {}),
+    })
     return response.data
   }
 
-  async omniflowRunAsync(goal: string, threadId?: string) {
-    const response = await this.client.post('/agents/run/async', { goal, thread_id: threadId })
+  async omniflowRunAsync(goal: string, threadId?: string, imageDataUrl?: string | null) {
+    const response = await this.client.post('/agents/run/async', {
+      goal,
+      thread_id: threadId,
+      ...(imageDataUrl ? { image_data_url: imageDataUrl } : {}),
+    })
     return response.data
   }
 
@@ -484,6 +493,42 @@ class ApiClient {
 
   async resolveAgentsInterrupt(interruptId: string, body: { approved: boolean; note?: string }) {
     const response = await this.client.post(`/agents/interrupts/${encodeURIComponent(interruptId)}/resolve`, body)
+    return response.data
+  }
+
+  async listPurelensSamples() {
+    const response = await this.client.get('/purelens/samples')
+    return response.data
+  }
+
+  async getPurelensSample(sampleId: string) {
+    const response = await this.client.get(`/purelens/samples/${encodeURIComponent(sampleId)}`)
+    return response.data
+  }
+
+  async listPurelensSuppliers() {
+    const response = await this.client.get('/purelens/suppliers')
+    return response.data
+  }
+
+  async listPurelensAlerts() {
+    const response = await this.client.get('/purelens/alerts')
+    return response.data
+  }
+
+  async savePurelensVerdict(
+    sampleId: string,
+    body: {
+      tier: string
+      thread_id?: string
+      interrupt_id?: string
+      dossier_summary?: string
+    },
+  ) {
+    const response = await this.client.post(
+      `/purelens/samples/${encodeURIComponent(sampleId)}/verdicts`,
+      body,
+    )
     return response.data
   }
 

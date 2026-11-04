@@ -670,3 +670,105 @@ async def chat_completion(
     if mode == "offline":
         return ""
     return await asyncio.to_thread(_chat_completion_sync, messages, max_tokens)
+
+
+def vision_capable_backend() -> bool:
+    """True when OpenAI-compatible chat can accept multimodal image_url content."""
+    return _resolve_llm_mode() == "openai" and _has(settings.OPENAI_API_KEY)
+
+
+def _extract_json_object(text: str) -> Dict[str, Any]:
+    raw = (text or "").strip()
+    if not raw:
+        raise ValueError("empty vision model response")
+    fence = re.search(r"```(?:json)?\s*([\s\S]*?)```", raw, re.IGNORECASE)
+    if fence:
+        raw = fence.group(1).strip()
+    try:
+        obj = json.loads(raw)
+        if isinstance(obj, dict):
+            return obj
+    except json.JSONDecodeError:
+        pass
+    start = raw.find("{")
+    end = raw.rfind("}")
+    if start >= 0 and end > start:
+        obj = json.loads(raw[start : end + 1])
+        if isinstance(obj, dict):
+            return obj
+    raise ValueError(f"could not parse JSON from vision response: {raw[:300]}")
+
+
+def _openai_vision_structured_sync(
+    *,
+    system: str,
+    user_messages: List[Dict[str, Any]],
+    image_data_url: str,
+    response_model: Type[T],
+    tool_name: str,
+    tool_description: str,
+) -> T:
+    schema = response_model.model_json_schema()
+    user_text_parts: List[str] = []
+    for m in user_messages:
+        if m.get("role") == "user":
+            c = m.get("content")
+            user_text_parts.append(c if isinstance(c, str) else json.dumps(c))
+    user_text = "\n\n".join(user_text_parts) or "Analyze the attached image."
+    instruction = (
+        f"{user_text}\n\n"
+        f"Return ONLY a JSON object matching tool `{tool_name}` ({tool_description}). "
+        f"JSON Schema:\n{json.dumps(schema)[:8000]}"
+    )
+    messages: List[Dict[str, Any]] = [
+        {"role": "system", "content": system},
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": instruction},
+                {"type": "image_url", "image_url": {"url": image_data_url}},
+            ],
+        },
+    ]
+    model = getattr(settings, "OPENAI_VISION_MODEL", None) or settings.OPENAI_CHAT_MODEL
+    raw = _openai_compat_chat_messages_sync(
+        base_url=settings.OPENAI_BASE_URL,
+        api_key=settings.OPENAI_API_KEY,
+        model=model,
+        messages=messages,
+        max_tokens=min(4096, settings.OPENAI_CHAT_MAX_TOKENS),
+    )
+    return response_model.model_validate(_extract_json_object(raw))
+
+
+async def complete_vision_with_tool_use_retry_on_parse(
+    *,
+    system: str,
+    user_messages: List[Dict[str, Any]],
+    image_data_url: str,
+    response_model: Type[T],
+    tool_name: str,
+    tool_description: str,
+    parse_retries: int = 3,
+) -> T:
+    """Multimodal structured completion via OpenAI-compatible chat + image_url."""
+    if not vision_capable_backend():
+        raise RuntimeError("vision_capable_backend() is false")
+    last_err: Optional[str] = None
+    messages = user_messages
+    for _attempt in range(parse_retries):
+        try:
+            return await asyncio.to_thread(
+                _openai_vision_structured_sync,
+                system=system,
+                user_messages=messages,
+                image_data_url=image_data_url,
+                response_model=response_model,
+                tool_name=tool_name,
+                tool_description=tool_description,
+            )
+        except (ValidationError, ValueError, RuntimeError, urllib.error.URLError) as e:
+            last_err = str(e)
+            messages = append_parse_error_turn(messages, last_err)
+            logger.warning("Vision structured parse retry: %s", last_err[:200])
+    raise ValueError(last_err or "vision structured completion failed")

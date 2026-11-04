@@ -6,7 +6,6 @@
 import React, { useEffect, useState } from 'react'
 import { useUIStore, useAuthStore } from '@/store'
 import { apiClient } from '@/services/apiClient'
-import { getApiV1Base } from '@/lib/apiBase'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import clsx from 'clsx'
@@ -113,51 +112,15 @@ const NAV_GROUPS: NavGroup[] = [
     label: null,
     items: [
       { id: 'dashboard', label: 'Dashboard', page: 'dashboard', icon: ICON.dashboard },
-      { id: 'agents', label: 'AI Agents', page: 'agents', icon: ICON.agents, badge: 'live' },
-      { id: 'workflows', label: 'Workflows', page: 'workflows', icon: ICON.workflows },
-      { id: 'planning', label: 'Planning', page: 'planning', icon: ICON.planning },
-      { id: 'copilot', label: 'Copilot', page: 'copilot', icon: ICON.copilot, badge: 'ai' },
+      { id: 'cases', label: 'Cases', page: 'cases', icon: ICON.agents, badge: undefined as NavItem['badge'] },
+      { id: 'suppliers', label: 'Suppliers', page: 'suppliers', icon: ICON.users },
+      { id: 'alerts', label: 'Alerts', page: 'alerts', icon: ICON.planning },
+      { id: 'reports', label: 'Reports', page: 'reports', icon: ICON.analytics },
     ],
   },
   {
-    label: 'Modules',
+    label: 'System',
     items: [
-      {
-        id: 'talentflow',
-        label: 'TalentFlow',
-        page: 'talentflow',
-        icon: ICON.users,
-        moduleColor: '#10b981',
-      },
-      {
-        id: 'financeflow',
-        label: 'FinanceFlow',
-        page: 'financeflow',
-        icon: ICON.finance,
-        moduleColor: '#f59e0b',
-      },
-      {
-        id: 'growthflow',
-        label: 'GrowthFlow',
-        page: 'growthflow',
-        icon: ICON.growth,
-        moduleColor: '#3b82f6',
-      },
-      {
-        id: 'marketflow',
-        label: 'MarketFlow',
-        page: 'marketflow',
-        icon: ICON.market,
-        moduleColor: '#a855f7',
-      },
-      { id: 'analytics', label: 'Analytics', page: 'analytics', icon: ICON.analytics },
-    ],
-  },
-  {
-    label: 'Admin',
-    items: [
-      { id: 'rbac', label: 'Access Control', page: 'rbac', icon: ICON.rbac },
-      { id: 'integrations', label: 'Integrations', page: 'integrations', icon: ICON.integrations },
       { id: 'settings', label: 'Settings', page: 'settings', icon: ICON.settings },
     ],
   },
@@ -170,62 +133,21 @@ export const Sidebar: React.FC = () => {
   const [liveBadges, setLiveBadges] = useState<Record<string, string>>({})
 
   useEffect(() => {
-    const apiV1 = getApiV1Base()
-
-    fetch(`${apiV1}/system/status`)
-      .then((r) => r.json())
-      .then((d) => {
-        const s = d.capability_summary || {}
-        const n = (Number(s.implemented) || 0) + (Number(s.partial) || 0) + (Number(s.planned) || 0)
-        setLiveBadges((b) => ({ ...b, agents_count: String(n) }))
-      })
-      .catch(() => {})
-
     apiClient
-      .getDashboardKpis()
-      .then((k) => {
-        if (!k || typeof k !== 'object') return
-        const tm = (k as { talent_metrics?: { total_candidates?: number } }).talent_metrics
-        setLiveBadges((b) => ({
-          ...b,
-          workflows: String((k as { active_workflows?: number }).active_workflows ?? 0),
-          talentflow: String(tm?.total_candidates ?? 0),
-          growthflow: String((k as { ai_tasks_completed?: number }).ai_tasks_completed ?? 0),
-        }))
+      .listPurelensSamples()
+      .then((rows) => {
+        const n = Array.isArray(rows) ? rows.length : 0
+        setLiveBadges((b) => ({ ...b, cases: String(n) }))
       })
       .catch(() => {})
-
-    Promise.all([
-      fetch(`${apiV1}/integrations/health`)
-        .then((r) => r.json())
-        .catch(() => null),
-      fetch(`${apiV1}/integrations/catalog`)
-        .then((r) => r.json())
-        .catch(() => null),
-    ]).then(([healthJson, cat]) => {
-      const sum =
-        cat && typeof cat === 'object'
-          ? (cat as { summary?: { connected?: number; degraded?: number; off?: number; total?: number } }).summary
-          : undefined
-      if (sum && typeof sum.total === 'number') {
-        const off = typeof sum.off === 'number' ? sum.off : 0
-        setLiveBadges((b) => ({ ...b, integrations_warning: off === sum.total ? '!' : '' }))
-        return
-      }
-      const crm = Array.isArray(healthJson?.crm_providers) ? healthJson.crm_providers.length : 0
-      setLiveBadges((b) => ({ ...b, integrations_warning: crm === 0 ? '!' : '' }))
-    })
   }, [])
 
   const isActive = (page: string) => pathname.includes(`/${page}`) || pathname.endsWith(`/${page}`)
 
   function badgeText(item: NavItem): string | null {
-    if (item.badge === 'live') {
-      const n = liveBadges.agents_count
-      return n ? `${n} caps` : 'Live'
-    }
+    if (item.id === 'cases' && liveBadges.cases) return liveBadges.cases
+    if (item.badge === 'live') return 'Live'
     if (item.badge === 'ai') return 'AI'
-    if (item.badge === 'integrations') return liveBadges.integrations_warning ?? null
     const live = liveBadges[item.id]
     if (live && live !== '0') return live
     return null
@@ -254,9 +176,9 @@ export const Sidebar: React.FC = () => {
           </svg>
         </div>
         <div className="min-w-0">
-          <div className="text-[14px] font-semibold tracking-tight text-txt-primary">OmniFlow</div>
+          <div className="text-[14px] font-semibold tracking-tight text-txt-primary">PureLens</div>
           <div className="text-[10px] text-txt-muted tracking-[0.06em] uppercase mt-0.5">
-            Automation platform
+            Milk inspection
           </div>
         </div>
       </div>

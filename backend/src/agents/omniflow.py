@@ -41,7 +41,7 @@ from src.config import settings
 
 logger = logging.getLogger(__name__)
 
-DOMAIN_AGENTS: Set[str] = {"talent", "finance", "growth", "market", "insight"}
+DOMAIN_AGENTS: Set[str] = {"visual", "geo", "supplier", "complaint", "report", "verify", "insight"}
 
 _tables_ready = False
 

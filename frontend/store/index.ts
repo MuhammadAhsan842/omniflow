@@ -3,7 +3,8 @@
  */
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { User, AuthToken } from '@/types'
+import Cookie from 'js-cookie'
+import { User } from '@/types'
 
 interface AuthState {
   user: User | null
@@ -11,6 +12,7 @@ interface AuthState {
   isLoading: boolean
   error: string | null
   isAuthenticated: boolean
+  _hasHydrated: boolean
 
   setUser: (user: User | null) => void
   setToken: (token: string | null) => void
@@ -18,6 +20,17 @@ interface AuthState {
   setError: (error: string | null) => void
   logout: () => void
   clearError: () => void
+  setHasHydrated: (v: boolean) => void
+}
+
+function syncAccessCookie(token: string | null) {
+  if (typeof window === 'undefined') return
+  if (token) {
+    Cookie.set('access_token', token, { expires: 7, path: '/' })
+  } else {
+    Cookie.remove('access_token', { path: '/' })
+    Cookie.remove('refresh_token', { path: '/' })
+  }
 }
 
 export const useAuthStore = create<AuthState>()(
@@ -28,6 +41,7 @@ export const useAuthStore = create<AuthState>()(
       isLoading: false,
       error: null,
       isAuthenticated: false,
+      _hasHydrated: false,
 
       setUser: (user) =>
         set({
@@ -35,10 +49,10 @@ export const useAuthStore = create<AuthState>()(
           isAuthenticated: !!user,
         }),
 
-      setToken: (token) =>
-        set({
-          token,
-        }),
+      setToken: (token) => {
+        syncAccessCookie(token)
+        set({ token })
+      },
 
       setIsLoading: (isLoading) =>
         set({
@@ -50,25 +64,45 @@ export const useAuthStore = create<AuthState>()(
           error,
         }),
 
-      logout: () =>
+      logout: () => {
+        syncAccessCookie(null)
         set({
           user: null,
           token: null,
           isAuthenticated: false,
           error: null,
-        }),
+        })
+      },
 
       clearError: () =>
         set({
           error: null,
         }),
+
+      setHasHydrated: (v) => set({ _hasHydrated: v }),
     }),
     {
       name: 'auth-store',
       partialize: (state) => ({
         token: state.token,
         user: state.user,
+        isAuthenticated: !!state.user,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (state?.token) {
+          syncAccessCookie(state.token)
+        } else if (typeof window !== 'undefined') {
+          // Fallback: cookie may outlive localStorage wipe
+          const cookieTok = Cookie.get('access_token')
+          if (cookieTok && state) {
+            state.token = cookieTok
+          }
+        }
+        if (state) {
+          state.isAuthenticated = !!state.user && !!(state.token || Cookie.get('access_token'))
+          state._hasHydrated = true
+        }
+      },
     }
   )
 )
@@ -99,8 +133,8 @@ export interface Notification {
 
 export const useUIStore = create<UIState>()((set) => ({
   sidebarOpen: true,
-  currentRole: 'super_admin',
-  currentPage: 'dashboard',
+  currentRole: 'inspector',
+  currentPage: 'cases',
   notifications: [],
 
   setSidebarOpen: (open) =>

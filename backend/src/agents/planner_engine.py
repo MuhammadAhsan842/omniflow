@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
-from src.agents.crm.registry import attachment_block_for_master_agent
 from src.agents.domain_runners import run_domain_agent
+from src.agents.agent_guardrails import verdict_tier_from_step_results
 from src.agents.llm_gateway import (
     complete_with_tool_use_retry_on_parse,
     last_structured_used_offline_stub,
@@ -20,7 +20,7 @@ from src.config import settings
 
 logger = logging.getLogger(__name__)
 
-_DELEGATABLE = frozenset({"talent", "finance", "growth", "market", "insight"})
+_DELEGATABLE = frozenset({"visual", "geo", "supplier", "complaint", "report", "verify"})  # exclude insight
 
 
 # --- Live run event bus (for SSE streaming) ----------------------------------
@@ -239,29 +239,49 @@ class PauseInfo:
     step_results: Dict[str, Dict[str, Any]]
 
 
-_PLANNER_BASE = """You are OmniFlow's master hierarchical planner (dynamic CRM-aware).
+_PLANNER_BASE = """You are PureLens's master planner for milk-adulteration inspections.
 Emit a small dependency DAG (≤ 12 steps). Each step must have:
 - id: unique token (letters/digits/underscore)
 - description: actionable
-- agent: one of talent|finance|growth|market|insight|system
+- agent: one of visual|geo|supplier|complaint|report|verify|insight|system
 - tool: one of planner|executor|checker|critic|staging|interrupt|commit
 - depends_on: list of step ids (empty allowed)
 
+The inspection sequence is FIXED — every milk case runs all six specialist/
+synthesis agents, every time, in this shape:
+1. One `insight` executor step (no deps) — frame the case from the goal text
+   (sample id, supplier, location, any photo reference).
+2. Four PARALLEL executor steps, each depending only on step 1, one per
+   specialist: agent=visual, agent=geo, agent=supplier, agent=complaint. Do
+   NOT combine specialists into one step via `secondary_agents` — each needs
+   its own step so its signal count is individually visible in the audit
+   trail.
+3. One `report` executor step depending on all four specialist steps —
+   drafts the dossier. The server computes the real verdict tier from
+   specialist signal counts; the Report Writer must use that tier, never
+   invent one.
+4. One `verify` CHECKER step depending on the report step — adversarial
+   review before filing.
+5. ALWAYS append `staging` → `system` `interrupt` → `commit` after verify
+   (dependency order). The server decides at runtime whether the interrupt
+   pauses for a human (HIGH/CRITICAL final signal tier, including cases
+   escalated by the Visual Inspector after a photo) or auto-clears for
+   LOW/MEDIUM. Do not omit the interrupt steps based on preliminary tags.
+
 Rules:
-- Start with an insight/planner step with no deps to frame the goal against attached systems.
-- When CRM / leads / pipeline work is involved, assign growth executor steps and name the CRM provider (salesforce|hubspot|rest|twenty). For Twenty: `search_contacts` lists people; `query` is for companies/opportunities; person create_lead must include firstName/lastName or email (or a human full name, not a legal entity like “Acme Inc”).
-- Use executor for primary domain work; add a parallel checker step when qualification + risk checks should run alongside CRM work.
-- **Multi-agent delegation:** when one step needs several domains at once (e.g. growth + finance + legal insight), set `secondary_agents` to the extra domain names (talent|finance|growth|market|insight) on that executor or checker step — they run in parallel and merge. Prefer distinct deps over cramming unrelated work into one agent.
-- Finance: any irreversible payment, batch payout, or GL post must flow staging → system interrupt → commit; prefer a critic step to review journal balance narrative before interrupt.
-- Market: any email blast, Slack announcement, ads go-live, or Mailchimp send MUST include a system interrupt before commit (human approves copy + audience).
-- Talent: high-impact HR (offer, termination, comp) should include interrupt before commit.
-- Use system + interrupt for mandatory human gates on sensitive launches.
-- End with staging then interrupt then commit when changes are irreversible.
+- Never add CRM, payment, marketing, or HR steps — those systems are out of
+  scope for PureLens.
+- Do not skip any of the six specialist/synthesis roles, even when the goal
+  text is sparse — a missing photo or missing supplier record is itself
+  something the relevant specialist must report honestly (e.g. "no photo
+  analyzed"), not a reason to omit that step.
+- Do not use `secondary_agents` in this pipeline; every step above already
+  names exactly the agent it needs.
 """
 
 
 def get_planner_system_prompt() -> str:
-    return _PLANNER_BASE + "\n" + attachment_block_for_master_agent()
+    return _PLANNER_BASE
 
 
 def topological_levels(step_map: Dict[str, PlanStep]) -> List[List[str]]:
@@ -598,17 +618,41 @@ async def _execute_step_branches(
         }
 
     if step.tool == "interrupt":
+        # Gate on the FINAL computed tier (specialist signals + report stamp),
+        # not the preliminary seed tag — so a photo that escalates visual risk
+        # to HIGH/CRITICAL still pauses for a human.
+        clean_results = {
+            k: v
+            for k, v in (step_results or {}).items()
+            if isinstance(v, dict) and k != "_wave_shared_context"
+        }
+        tier = verdict_tier_from_step_results(clean_results)
+        if tier in ("HIGH", "CRITICAL"):
+            return {
+                "step_id": step.id,
+                "agent": "system",
+                "task": goal,
+                "thought": f"[interrupt] human gate required — final verdict_tier={tier}",
+                "output": f"⏸ Awaiting human review (final tier {tier})",
+                "status": "pending_review",
+                "risk": 0.85 if tier == "CRITICAL" else 0.75,
+                "actions": [],
+                "metrics": {},
+                "verdict_tier": tier,
+                "tool_trace": [f"interrupt:pause:{tier.lower()}"],
+            }
         return {
             "step_id": step.id,
             "agent": "system",
             "task": goal,
-            "thought": "[interrupt] human gate",
-            "output": "⏸ Awaiting human review (simulated approve in orchestrator)",
-            "status": "pending_review",
-            "risk": 0.07,
-            "actions": [],
+            "thought": f"[interrupt] auto-cleared — final verdict_tier={tier} (no human gate)",
+            "output": f"Human gate skipped — final tier {tier} does not require approval",
+            "status": "success",
+            "risk": 0.05,
+            "actions": ["hitl_auto_clear"],
             "metrics": {},
-            "tool_trace": [],
+            "verdict_tier": tier,
+            "tool_trace": [f"interrupt:auto_clear:{tier.lower()}"],
         }
 
     if step.tool == "commit":

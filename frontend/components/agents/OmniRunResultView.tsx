@@ -34,6 +34,23 @@ function messagesLikelyOfflineStub(messages: string[]): boolean {
   )
 }
 
+function extractStepResults(r: Record<string, unknown>): { id: string; agent: string; status: string; output: string; tier?: string }[] {
+  const pr = r.plan_results
+  if (!isRecord(pr)) return []
+  return Object.entries(pr)
+    .filter(([, v]) => isRecord(v))
+    .map(([id, v]) => {
+      const row = v as Record<string, unknown>
+      return {
+        id,
+        agent: String(row.agent || '—'),
+        status: String(row.status || '—'),
+        output: String(row.output || ''),
+        tier: row.verdict_tier != null ? String(row.verdict_tier) : undefined,
+      }
+    })
+}
+
 export function OmniRunResultView({ result }: { result: unknown }) {
   const r = useMemo(() => (isRecord(result) ? result : null), [result])
 
@@ -44,18 +61,31 @@ export function OmniRunResultView({ result }: { result: unknown }) {
   }
 
   const steps = extractPlanSteps(r.plan)
+  const stepResults = extractStepResults(r)
   const planningMeta = isRecord(r.planning_meta) ? r.planning_meta : null
   const usedStub =
     planningMeta?.used_offline_stub === true || planningMeta?.source === 'offline_stub'
   const messages = Array.isArray(r.messages) ? (r.messages as string[]) : []
   const stubHintFromMessages = !usedStub && messagesLikelyOfflineStub(messages)
   const showStubBanner = usedStub || stubHintFromMessages
+  const verdictTier = stepResults.map((s) => s.tier).filter(Boolean)
+  const topTier =
+    (typeof r.verdict_tier === 'string' && r.verdict_tier) ||
+    verdictTier.find((t) => t === 'CRITICAL') ||
+    verdictTier.find((t) => t === 'HIGH') ||
+    verdictTier[verdictTier.length - 1]
 
   return (
     <div className="space-y-3 text-[12px]">
       <div className="flex flex-wrap gap-2 items-center">
         <span className="text-txt-muted">Status</span>
         <span className="font-mono">{r.done ? 'Completed' : 'In progress'}</span>
+        {topTier ? (
+          <>
+            <span className="text-txt-muted">·</span>
+            <span className="font-mono text-txt-primary">Tier {topTier}</span>
+          </>
+        ) : null}
         {r.pending_interrupt != null && String(r.pending_interrupt) !== 'false' && (
           <>
             <span className="text-txt-muted">·</span>
@@ -92,8 +122,32 @@ export function OmniRunResultView({ result }: { result: unknown }) {
                 <div className="flex flex-wrap gap-x-2 gap-y-0.5 items-center">
                   <span className="text-cyan-300/90 font-mono">{idx + 1}.</span>
                   {s.agent && <BadgeChip label={s.agent} />}
+                  {s.tool && <BadgeChip label={s.tool} muted />}
                 </div>
                 <div className="text-txt-secondary">{s.description}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {stepResults.length > 0 && (
+        <div className="rounded-lg border border-line overflow-hidden">
+          <div className="bg-bg-raised px-3 py-2 text-[11px] font-semibold text-txt-primary border-b border-line">
+            Step outputs (full)
+          </div>
+          <ul className="divide-y divide-line max-h-[420px] overflow-y-auto">
+            {stepResults.map((s) => (
+              <li key={s.id} className="px-3 py-2.5 text-[11px] space-y-1">
+                <div className="flex flex-wrap gap-2 items-center">
+                  <BadgeChip label={s.agent} />
+                  <span className="font-mono text-txt-muted">{s.id}</span>
+                  <span className="text-txt-secondary">{s.status}</span>
+                  {s.tier ? <span className="font-mono text-txt-primary">tier {s.tier}</span> : null}
+                </div>
+                <p className="text-txt-secondary whitespace-pre-wrap break-words leading-relaxed">
+                  {s.output || '—'}
+                </p>
               </li>
             ))}
           </ul>
@@ -103,9 +157,9 @@ export function OmniRunResultView({ result }: { result: unknown }) {
       {messages.length > 0 && (
         <div className="rounded-lg border border-line overflow-hidden">
           <div className="bg-bg-raised px-3 py-2 text-[11px] font-semibold text-txt-primary border-b border-line">
-            Activity ({messages.length})
+            Activity log ({messages.length}) — short summaries only; full text is above
           </div>
-          <ul className="max-h-[160px] overflow-y-auto divide-y divide-line/50">
+          <ul className="max-h-[140px] overflow-y-auto divide-y divide-line/50">
             {messages.slice(-40).map((line, i) => (
               <li key={i} className="px-3 py-1.5 text-[11px] text-txt-muted whitespace-pre-wrap break-all">
                 {line}
